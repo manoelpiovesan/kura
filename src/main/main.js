@@ -9,6 +9,7 @@ import { download } from './download.js';
 import { Library, UserError } from './library.js';
 import { serveAudio } from './media.js';
 import { BUCKETS } from './pcm.js';
+import { createSoundCloud, parseUser } from './soundcloud.js';
 import { JsonStore } from './store.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -29,6 +30,7 @@ let notes;
 let cache;
 let library;
 let downloading;
+const soundcloudLikes = createSoundCloud();
 let win;
 
 const send = (channel, payload) => {
@@ -187,6 +189,19 @@ const methods = {
     }
   },
   cancelDownload: () => downloading?.cancel(),
+  soundcloudUser: () => config.soundcloudUser,
+  async soundcloudLikes(user, next) {
+    const page = await soundcloudLikes(user, next);
+    if (!next) {
+      config.soundcloudUser = parseUser(user);
+      config.save();
+    }
+    return page;
+  },
+  async editTrack(id, change) {
+    await library.editTrack(id, change);
+    publish();
+  },
   setEnergy: (ids, energy) => library.setEnergy(ids, energy),
   setAnalysis: (id, grid) => library.setAnalysis(id, grid),
   editTags: (ids, change) => library.editTags(ids, change),
@@ -269,7 +284,7 @@ ipcMain.handle('call', async (_event, method, args) => {
 // ---- Protocolo app:// ----
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
-const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'";
+const CSP = "default-src 'self'; img-src 'self' data: https://*.sndcdn.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'";
 
 // A Essentia (WASM) precisa de "eval". A permissão vale só para o worker de análise, sem rede.
 const WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src data:";
@@ -345,7 +360,7 @@ nativeTheme.on('updated', () => win?.setTitleBarOverlay?.(overlay()));
 // Sem "await" no topo do módulo: o Electron só fica pronto depois que ele termina de carregar.
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
-  config = new JsonStore(data('config.json'), { root: '', volume: 1, sort: { key: 'title', dir: 1 }, keyNotation: 'camelot', bounds: {}, maximized: false });
+  config = new JsonStore(data('config.json'), { root: '', volume: 1, sort: { key: 'title', dir: 1 }, keyNotation: 'camelot', soundcloudUser: '', bounds: {}, maximized: false });
   notes = new JsonStore(data('library.json'), { annotations: {} });
   cache = new JsonStore(data('cache.json'), { meta: {} });
   notes.onError = (err) => send('error', `Não foi possível salvar suas anotações: ${err.message}`);
