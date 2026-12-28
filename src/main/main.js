@@ -159,14 +159,16 @@ const peaksFile = (t) => data('peaks', createHash('sha1').update(cacheKey(t)).di
 const methods = {
   init() {
     loadMeta();
-    return { ...library.snapshot(), volume: config.volume, sort: config.sort };
+    return { ...library.snapshot(), volume: config.volume, sort: config.sort, keyNotation: config.keyNotation };
   },
   setPreference(key, value) {
+    if (key === 'keyNotation' && (value === 'camelot' || value === 'name')) config.keyNotation = value;
     if (key === 'volume' && Number.isFinite(value)) config.volume = Math.min(1, Math.max(0, value));
     if (key === 'sort' && typeof value?.key === 'string') config.sort = { key: value.key, dir: value.dir === -1 ? -1 : 1 };
     config.save();
   },
   setEnergy: (ids, energy) => library.setEnergy(ids, energy),
+  setAnalysis: (id, grid) => library.setAnalysis(id, grid),
   editTags: (ids, change) => library.editTags(ids, change),
   renameTag(from, to) {
     library.renameTag(from, to);
@@ -249,6 +251,9 @@ ipcMain.handle('call', async (_event, method, args) => {
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'";
 
+// A Essentia (WASM) precisa de "eval". A permissão vale só para o worker de análise, sem rede.
+const WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src data:";
+
 async function handle(request) {
   const [, area, ...rest] = decodeURIComponent(new URL(request.url).pathname).split('/');
   try {
@@ -263,7 +268,7 @@ async function handle(request) {
     const file = path.join(renderer, area, ...rest);
     if (!file.startsWith(renderer + path.sep)) return new Response(null, { status: 403 });
     return new Response(await fs.readFile(file), {
-      headers: { 'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream', 'Content-Security-Policy': CSP },
+      headers: { 'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream', 'Content-Security-Policy': path.basename(file).startsWith('analysis.worker-') ? WORKER_CSP : CSP },
     });
   } catch {
     return new Response(null, { status: 404 });
@@ -319,7 +324,7 @@ nativeTheme.on('updated', () => win?.setTitleBarOverlay?.(overlay()));
 // Sem "await" no topo do módulo: o Electron só fica pronto depois que ele termina de carregar.
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
-  config = new JsonStore(data('config.json'), { root: '', volume: 1, sort: { key: 'title', dir: 1 }, bounds: {}, maximized: false });
+  config = new JsonStore(data('config.json'), { root: '', volume: 1, sort: { key: 'title', dir: 1 }, keyNotation: 'camelot', bounds: {}, maximized: false });
   notes = new JsonStore(data('library.json'), { annotations: {} });
   cache = new JsonStore(data('cache.json'), { meta: {} });
   notes.onError = (err) => send('error', `Não foi possível salvar suas anotações: ${err.message}`);

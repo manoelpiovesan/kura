@@ -4,6 +4,7 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { analyzeFolder } from "@/lib/analyzer"
 import { compare, number, parentOf } from "@/lib/format"
 import {
   ALL, canDrop, chooseRoot, drop, endDrag, folderName, LOOSE, moveFolder, newFolder, newFolderHere, renameFolder, reveal,
@@ -117,6 +118,7 @@ export function Sidebar() {
           <ContextMenuItem onClick={() => newFolder(real ? menu : "")}>{real ? "Nova subpasta…" : "Nova pasta…"}</ContextMenuItem>
           {real && <ContextMenuItem onClick={() => renameFolder(menu)}>Renomear…</ContextMenuItem>}
           {real && menu.includes("/") && <ContextMenuItem onClick={() => void moveFolder(menu, "")}>Mover para a pasta principal</ContextMenuItem>}
+          {real && <ContextMenuItem onClick={() => analyzeFolder(menu)}>Analisar pasta</ContextMenuItem>}
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => void reveal({ folder: real ? menu : "" })}>Abrir no gerenciador de arquivos</ContextMenuItem>
         </ContextMenuContent>

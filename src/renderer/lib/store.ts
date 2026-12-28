@@ -1,7 +1,8 @@
 import { create } from "zustand"
 import { toast } from "sonner"
 
-import { call, type Meta, type MoveResult, type Snapshot, type Sort, type SortKey, type Track } from "./api"
+import { call, type Meta, type MoveResult, type Snapshot, type Sort, type KeyNotation, type SortKey, type Track } from "./api"
+import { camelot } from "./camelot"
 import { compare, fold, parentOf, plural } from "./format"
 
 export const ALL = "*" // todas as músicas
@@ -20,6 +21,7 @@ type State = {
   view: string; open: Set<string>
   query: string; energies: Set<number>; tags: Set<string>; anyTag: boolean; untagged: boolean
   sort: Sort
+  keyNotation: KeyNotation
   picked: Set<number>; anchor: number | null; focus: number | null
   picker: Picker | null; sheet: Sheet | null
 }
@@ -30,6 +32,7 @@ export const useStore = create<State>(() => ({
   view: ALL, open: new Set(),
   query: "", energies: new Set(), tags: new Set(), anyTag: false, untagged: false,
   sort: { key: "title", dir: 1 },
+  keyNotation: "camelot",
   picked: new Set(), anchor: null, focus: null,
   picker: null, sheet: null,
 }))
@@ -84,6 +87,8 @@ const SORTS: Record<SortKey, (a: Item, b: Item) => number> = {
   folder: (a, b) => compare(a.folder, b.folder),
   ext: (a, b) => compare(a.ext, b.ext),
   duration: (a, b) => a.duration - b.duration,
+  bpm: (a, b) => a.bpm - b.bpm,
+  key: (a, b) => (camelot(a.key)?.order ?? 0) - (camelot(b.key)?.order ?? 0),
 }
 
 export const selectList = memo(
@@ -151,7 +156,7 @@ export function loadMeta(items: (Meta & { id: number })[]) {
   set({ meta, tracks })
 }
 
-function patch(views: Track[]) {
+export function patch(views: Track[]) {
   const { meta } = get()
   const tracks = new Map(get().tracks)
   for (const v of views) tracks.set(v.id, item(v, meta.get(v.id)))
@@ -262,6 +267,12 @@ export const removeTag = (tag: string) => set({
 export const reveal = attempt((target: { track: number } | { folder: string }) =>
   "track" in target ? call("revealTrack", target.track) : call("revealFolder", target.folder))
 export const chooseRoot = attempt(() => call("chooseRoot"))
+
+export function toggleKeyNotation() {
+  const next = get().keyNotation === "camelot" ? "name" : "camelot"
+  set({ keyNotation: next })
+  void call("setPreference", "keyNotation", next)
+}
 
 export function sortBy(key: SortKey) {
   const { sort } = get()

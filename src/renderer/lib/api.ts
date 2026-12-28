@@ -1,17 +1,20 @@
 export type Track = {
   id: number; path: string; folder: string; file: string; ext: string
   size: number; mtime: number; added: number; energy: number; tags: string[]
+  bpm: number; first: number; key: string; analyzed: boolean
 }
 export type Meta = { title: string; artist: string; album: string; duration: number }
 export type Sort = { key: SortKey; dir: 1 | -1 }
-export type SortKey = "title" | "energy" | "tags" | "folder" | "ext" | "duration"
+export type KeyNotation = "camelot" | "name"
+export type SortKey = "title" | "energy" | "tags" | "folder" | "ext" | "duration" | "bpm" | "key"
 export type Snapshot = { root: string; missing: boolean; folders: string[]; tracks: Track[] }
 export type MoveResult = { moved: number; failed: { file: string; reason: string }[] }
 
 type Api = {
-  init(): Snapshot & { volume: number; sort: Sort }
-  setPreference(key: "volume" | "sort", value: number | Sort): void
+  init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation }
+  setPreference(key: "volume" | "sort" | "keyNotation", value: number | Sort | KeyNotation): void
   setEnergy(ids: number[], energy: number): Track[]
+  setAnalysis(id: number, grid: { bpm: number; first: number; key: string }): Track[]
   editTags(ids: number[], change: { add?: string[]; remove?: string[] }): Track[]
   renameTag(from: string, to: string): void
   createFolder(parent: string, name: string): string
