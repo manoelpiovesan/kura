@@ -2,6 +2,7 @@ import { useEffect } from "react"
 
 import { Toaster } from "@/components/ui/sonner"
 import { AnalysisProgress } from "./components/AnalysisProgress"
+import { DownloadDialog } from "./components/Download"
 import { Filters, Header } from "./components/Header"
 import { PickerPopover, SheetDialog } from "./components/Overlays"
 import { Player } from "./components/Player"
@@ -85,6 +86,7 @@ export function App() {
       <AnalysisProgress />
       <PickerPopover />
       <SheetDialog />
+      <DownloadDialog />
       <Toaster position="bottom-center" offset={164} />
     </div>
   )

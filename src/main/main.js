@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
+import { download } from './download.js';
 import { Library, UserError } from './library.js';
 import { serveAudio } from './media.js';
 import { BUCKETS } from './pcm.js';
@@ -27,6 +28,7 @@ let config;
 let notes;
 let cache;
 let library;
+let downloading;
 let win;
 
 const send = (channel, payload) => {
@@ -167,6 +169,24 @@ const methods = {
     if (key === 'sort' && typeof value?.key === 'string') config.sort = { key: value.key, dir: value.dir === -1 ? -1 : 1 };
     config.save();
   },
+  async download(url) {
+    if (downloading) throw new UserError('Já há um download em andamento.');
+    downloading = download({
+      url,
+      root: library.root,
+      tmp: data('downloads'),
+      jsRuntime: process.execPath,
+      onProgress: (percent) => send('download', percent),
+    });
+    try {
+      const result = await downloading.done;
+      await refresh();
+      return result;
+    } finally {
+      downloading = null;
+    }
+  },
+  cancelDownload: () => downloading?.cancel(),
   setEnergy: (ids, energy) => library.setEnergy(ids, energy),
   setAnalysis: (id, grid) => library.setAnalysis(id, grid),
   editTags: (ids, change) => library.editTags(ids, change),
@@ -317,6 +337,7 @@ app.on('second-instance', () => {
 });
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => {
+  downloading?.cancel();
   for (const s of [config, notes, cache]) s?.flush();
 });
 nativeTheme.on('updated', () => win?.setTitleBarOverlay?.(overlay()));
