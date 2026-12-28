@@ -1,0 +1,191 @@
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { ArrowDownIcon, ArrowUpIcon, PauseIcon, PlayIcon } from "lucide-react"
+import { cn } from "cn"
+
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from "@/components/ui/context-menu"
+import type { SortKey } from "@/lib/api"
+import { time } from "@/lib/format"
+import { play, togglePlay, usePlayer } from "@/lib/player"
+import { ALL, endDrag, folderName, isFiltered, LOOSE, pick, reveal, selectList, selectPicked, set, setEnergy, sortBy, startDrag, useStore, type Item } from "@/lib/store"
+import { EnergyControl } from "./Energy"
+import { Tags } from "./Tags"
+
+const ROW = 50
+const OVERSCAN = 4
+
+const COLUMNS: [SortKey, string][] = [["title", "Título"], ["energy", "Energia"], ["tags", "Tags"], ["folder", "Pasta"], ["ext", "Tipo"], ["duration", "Tempo"]]
+
+function Columns() {
+  const sort = useStore((s) => s.sort)
+  const Arrow = sort.dir > 0 ? ArrowUpIcon : ArrowDownIcon
+  return (
+    <div className="track-grid mx-3 h-7 shrink-0 border-b pr-3.5 pl-2.5 text-[11.5px] text-muted-foreground">
+      <span />
+      {COLUMNS.map(([key, label]) => (
+        <button
+          key={key} type="button" title={`Ordenar por ${label.toLowerCase()}`} onClick={() => sortBy(key)}
+          className={cn("flex h-full items-center gap-0.5 whitespace-nowrap hover:text-foreground", key === "duration" && "justify-end", sort.key === key && "font-medium text-foreground")}
+        >
+          {label}{sort.key === key && <Arrow className="size-3" />}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const Row = memo(function Row({ track, top, selected, state }: { track: Item; top: number; selected: boolean; state: "playing" | "paused" | null }) {
+  const Cue = state === "playing" ? PauseIcon : PlayIcon
+  return (
+    <div
+      role="option" aria-selected={selected} id={`t${track.id}`} data-id={track.id} draggable
+      className="group/row track-grid absolute inset-x-0 rounded-lg pr-3.5 pl-2.5 hover:bg-row aria-selected:bg-row-selected"
+      style={{ top, height: ROW }}
+    >
+      <button
+        type="button" tabIndex={-1} aria-label={state === "playing" ? "Pausar" : "Tocar"} onClick={() => (state ? togglePlay() : play(track.id))}
+        className={cn("grid size-[30px] place-items-center rounded-full text-muted-foreground hover:bg-primary hover:text-primary-foreground", state && "text-primary")}
+      >
+        <Cue className="size-3.5 fill-current" />
+      </button>
+      <div className="min-w-0">
+        <div className={cn("truncate font-medium", state && "text-primary")} title={track.file}>{track.title}</div>
+        {track.artist && <div className="truncate text-xs text-muted-foreground">{track.artist}</div>}
+      </div>
+      <EnergyControl level={track.energy} onChange={(v) => void setEnergy([track.id], v)} />
+      <Tags track={track} />
+      <div className="truncate text-xs text-muted-foreground" title={track.folder}>{track.folder ? folderName(track.folder) : "—"}</div>
+      <div className="text-[11px] text-muted-foreground">{track.ext.toUpperCase()}</div>
+      <div className="text-right text-xs text-muted-foreground tabular-nums">{track.duration ? time(track.duration) : ""}</div>
+    </div>
+  )
+})
+
+function Empty() {
+  const s = useStore()
+  if (!s.ready) return null
+  const [head, text] = s.missing ? ["Pasta não encontrada", s.root]
+    : isFiltered(s) ? ["Nenhuma música com esses filtros", "Remova um filtro ou mude a busca."]
+      : s.view === ALL ? ["Nenhuma música aqui", `Coloque arquivos em ${s.root}`]
+        : s.view === LOOSE ? ["Tudo organizado", "Nenhuma música fora das pastas."]
+          : ["Pasta vazia", "Arraste músicas para cá pela barra lateral."]
+  return (
+    <div className="absolute inset-0 grid place-content-center justify-items-center gap-1 text-center text-muted-foreground">
+      <strong className="text-[15px] font-semibold text-foreground">{head}</strong>
+      <span>{text}</span>
+    </div>
+  )
+}
+
+const idAt = (target: EventTarget) => {
+  const el = (target as HTMLElement).closest<HTMLElement>("[data-id]")
+  return el ? Number(el.dataset.id) : null
+}
+const onButton = (target: EventTarget) => Boolean((target as HTMLElement).closest("button"))
+
+export function TrackList() {
+  const list = useStore(selectList)
+  const picked = useStore((s) => s.picked)
+  const focus = useStore((s) => s.focus)
+  const view = useStore((s) => s.view)
+  const query = useStore((s) => s.query)
+  const current = usePlayer((s) => s.id)
+  const playing = usePlayer((s) => s.playing)
+  const box = useRef<HTMLDivElement>(null)
+  const [range, setRange] = useState({ first: 0, last: 30 })
+  const [menuOpen, setMenuOpen] = useState(false)
+  const point = useRef({ x: 0, y: 0 })
+
+  // Só as linhas visíveis existem na página, então coleções enormes continuam leves.
+  const measure = () => {
+    const el = box.current!
+    const first = Math.max(0, Math.floor(el.scrollTop / ROW) - OVERSCAN)
+    const last = Math.ceil((el.scrollTop + el.clientHeight) / ROW) + OVERSCAN
+    setRange((r) => (r.first === first && r.last === last ? r : { first, last }))
+  }
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(measure)
+    observer.observe(box.current!)
+    return () => observer.disconnect()
+  }, [])
+  useLayoutEffect(() => { box.current!.scrollTop = 0 }, [view, query])
+  useLayoutEffect(measure, [list.length])
+
+  useEffect(() => {
+    const el = box.current!
+    const y = list.findIndex((t) => t.id === focus) * ROW
+    if (y < 0) return
+    if (y < el.scrollTop) el.scrollTop = y
+    else if (y + ROW + 8 > el.scrollTop + el.clientHeight) el.scrollTop = y + ROW + 8 - el.clientHeight
+    // Só quando o foco muda: reordenar não deve puxar a rolagem.
+  }, [focus]) // eslint-disable-line
+
+  const openPicker = (kind: "tags" | "folder") => {
+    const rect = new DOMRect(point.current.x, point.current.y, 0, 0)
+    // Espera o menu devolver o foco antes de abrir o seletor.
+    setTimeout(() => set({ picker: { kind, ids: selectPicked(useStore.getState()), anchor: { getBoundingClientRect: () => rect } } }), 60)
+  }
+  const chosen = menuOpen ? list.filter((t) => picked.has(t.id)) : []
+  const level = chosen.length && chosen.every((t) => t.energy === chosen[0].energy) ? chosen[0].energy : 0
+
+  return (
+    <>
+      <Columns />
+      <ContextMenu open={menuOpen} onOpenChange={setMenuOpen}>
+        <ContextMenuTrigger
+          render={<div ref={box} id="list" />}
+          role="listbox" aria-multiselectable tabIndex={0} aria-label="Músicas" aria-activedescendant={focus === null ? undefined : `t${focus}`}
+          className="relative min-h-0 flex-1 overflow-y-auto px-3 outline-none"
+          onScroll={measure}
+          onMouseDown={(e) => {
+            if (e.button || onButton(e.target)) return
+            const id = idAt(e.target)
+            if (id === null) set({ picked: new Set() })
+            else if (e.shiftKey || e.ctrlKey || e.metaKey) pick(id, { range: e.shiftKey, add: !e.shiftKey })
+            else if (!picked.has(id)) pick(id)
+          }}
+          onClick={(e) => {
+            const id = idAt(e.target)
+            if (id !== null && !onButton(e.target) && !e.shiftKey && !e.ctrlKey && !e.metaKey) pick(id)
+          }}
+          onDoubleClick={(e) => {
+            const id = idAt(e.target)
+            if (id !== null && !onButton(e.target)) play(id)
+          }}
+          onContextMenu={(e) => {
+            const id = idAt(e.target)
+            // Fora de uma linha não há menu.
+            if (id === null) return e.preventBaseUIHandler()
+            point.current = { x: e.clientX, y: e.clientY }
+            if (!picked.has(id)) pick(id)
+          }}
+          onDragStart={(e) => {
+            const track = list.find((t) => t.id === idAt(e.target))
+            if (!track) return
+            const ids = picked.has(track.id) ? selectPicked(useStore.getState()) : [track.id]
+            startDrag(e, { ids }, ids.length > 1 ? `${ids.length} músicas` : track.title)
+          }}
+          onDragEnd={endDrag}
+        >
+          <div className="relative" style={{ height: list.length * ROW + 8 }}>
+            {list.slice(range.first, range.last).map((t, i) => (
+              <Row key={t.id} track={t} top={(range.first + i) * ROW + 4} selected={picked.has(t.id)} state={t.id !== current ? null : playing ? "playing" : "paused"} />
+            ))}
+          </div>
+          {!list.length && <Empty />}
+        </ContextMenuTrigger>
+        <ContextMenuContent className="w-64">
+          <div className="flex items-center justify-between px-1.5 py-1 text-sm">
+            Energia
+            <EnergyControl level={level} onChange={(v) => { setMenuOpen(false); void setEnergy(chosen.map((t) => t.id), v) }} />
+          </div>
+          <ContextMenuSeparator />
+          <ContextMenuItem onClick={() => focus !== null && play(focus)}>Tocar<ContextMenuShortcut>Enter</ContextMenuShortcut></ContextMenuItem>
+          <ContextMenuItem onClick={() => openPicker("tags")}>Tags…<ContextMenuShortcut>T</ContextMenuShortcut></ContextMenuItem>
+          <ContextMenuItem onClick={() => openPicker("folder")}>Mover para…<ContextMenuShortcut>M</ContextMenuShortcut></ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem onClick={() => focus !== null && void reveal({ track: focus })}>Mostrar no gerenciador de arquivos</ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+    </>
+  )
+}

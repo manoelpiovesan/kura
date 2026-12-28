@@ -1,0 +1,180 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./shadcn.css";
+@import "@fontsource-variable/inter";
+
+/* O tema segue o sistema operacional. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+:root {
+  color-scheme: light dark;
+  --radius: 0.625rem;
+  --background: #ffffff;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --primary: #d93f0b;
+  --primary-foreground: #ffffff;
+  --secondary: #ededf0;
+  --muted: #efeff2;
+  --muted-foreground: #6a6a70;
+  --accent: #efeff2;
+  --destructive: #d42a37;
+  --border: #e3e3e8;
+  --input: #d9d9df;
+  --ring: #d93f0b;
+  --sidebar: #f4f4f7;
+  --wave: #c3c3ca;
+  --row: #f6f6f8;
+  --row-selected: #fbe6de;
+  --energy-1: #2f8fd8;
+  --energy-2: #17a08c;
+  --energy-3: #c99a00;
+  --energy-4: #ea7a0c;
+  --energy-5: #dc2f3c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e;
+    --foreground: #f5f5f7;
+    --card: #1c1c1e;
+    --popover: #2c2c2f;
+    --primary: #ff6a33;
+    --primary-foreground: #1c1c1e;
+    --secondary: #38383c;
+    --muted: #323236;
+    --muted-foreground: #a1a1a8;
+    --accent: #3d3d42;
+    --destructive: #ff5561;
+    --border: #37373b;
+    --input: #48484d;
+    --ring: #ff6a33;
+    --sidebar: #252528;
+    --wave: #5a5a61;
+    --row: #252528;
+    --row-selected: #45291f;
+    --energy-1: #4fa9ee;
+    --energy-2: #35bfa9;
+    --energy-3: #eebf2f;
+    --energy-4: #ff9736;
+    --energy-5: #ff5561;
+  }
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-wave: var(--wave);
+  --color-row: var(--row);
+  --color-row-selected: var(--row-selected);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply cursor-default overflow-hidden bg-background text-[13px] text-foreground antialiased select-none;
+    letter-spacing: -0.006em;
+  }
+  ::-webkit-scrollbar {
+    width: 11px;
+    height: 0;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--wave);
+    border: 3px solid transparent;
+    border-radius: 6px;
+    background-clip: padding-box;
+  }
+  [type="search"]::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+/* Área que arrasta a janela, já que não há barra de título. */
+@utility window-drag {
+  -webkit-app-region: drag;
+}
+@utility window-no-drag {
+  -webkit-app-region: no-drag;
+}
+/* Espaço dos botões minimizar, maximizar e fechar do sistema. */
+@utility window-controls-gap {
+  padding-right: max(20px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px));
+}
+
+@utility track-grid {
+  display: grid;
+  grid-template-columns: 34px minmax(140px, 3fr) 66px minmax(90px, 2fr) minmax(0, 1fr) 40px 52px;
+  align-items: center;
+  column-gap: 12px;
+}
+
+/* Energia: cinco barras crescentes, coloridas pelo nível. */
+.energy {
+  display: flex;
+  align-items: flex-end;
+  width: max-content;
+  &[data-level="1"] { --level: var(--energy-1); }
+  &[data-level="2"] { --level: var(--energy-2); }
+  &[data-level="3"] { --level: var(--energy-3); }
+  &[data-level="4"] { --level: var(--energy-4); }
+  &[data-level="5"] { --level: var(--energy-5); }
+  i {
+    display: block;
+    width: 100%;
+    border-radius: 2px;
+    background: var(--wave);
+    opacity: 0.55;
+  }
+  [data-on] i {
+    background: var(--level);
+    opacity: 1;
+  }
+}
+.energy.interactive:hover {
+  button i {
+    background: var(--muted-foreground);
+    opacity: 1;
+  }
+  button:hover ~ button i {
+    background: var(--wave);
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,41 @@
+export type Track = {
+  id: number; path: string; folder: string; file: string; ext: string
+  size: number; mtime: number; added: number; energy: number; tags: string[]
+}
+export type Meta = { title: string; artist: string; album: string; duration: number }
+export type Sort = { key: SortKey; dir: 1 | -1 }
+export type SortKey = "title" | "energy" | "tags" | "folder" | "ext" | "duration"
+export type Snapshot = { root: string; missing: boolean; folders: string[]; tracks: Track[] }
+export type MoveResult = { moved: number; failed: { file: string; reason: string }[] }
+
+type Api = {
+  init(): Snapshot & { volume: number; sort: Sort }
+  setPreference(key: "volume" | "sort", value: number | Sort): void
+  setEnergy(ids: number[], energy: number): Track[]
+  editTags(ids: number[], change: { add?: string[]; remove?: string[] }): Track[]
+  renameTag(from: string, to: string): void
+  createFolder(parent: string, name: string): string
+  moveTracks(ids: number[], folder: string): MoveResult
+  moveFolder(path: string, change: { parent?: string; name?: string }): string
+  undo(): MoveResult | null
+  revealTrack(id: number): void
+  revealFolder(path: string): void
+  chooseRoot(): boolean
+  getPeaks(id: number): Uint8Array | null
+  savePeaks(id: number, peaks: Uint8Array): void
+}
+
+declare global {
+  interface Window {
+    api: {
+      call(method: string, ...args: unknown[]): Promise<unknown>
+      on(channel: "library", fn: (s: Snapshot) => void): void
+      on(channel: "meta", fn: (items: (Meta & { id: number })[]) => void): void
+      on(channel: "error", fn: (text: string) => void): void
+    }
+  }
+}
+
+/** Chama o processo principal, que é quem acessa o disco. */
+export const call = <K extends keyof Api>(method: K, ...args: unknown[] & Partial<Parameters<Api[K]>>) =>
+  window.api.call(method, ...args) as Promise<ReturnType<Api[K]>>
