@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ArrowDownIcon, ArrowUpIcon, PauseIcon, PlayIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, PauseIcon, PlayIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from "@/components/ui/context-menu"
@@ -8,7 +8,7 @@ import type { SortKey } from "@/lib/api"
 import { keyLabel } from "@/lib/camelot"
 import { time } from "@/lib/format"
 import { play, togglePlay, usePlayer } from "@/lib/player"
-import { ALL, endDrag, folderName, isFiltered, LOOSE, pick, reveal, selectList, selectPicked, set, setEnergy, sortBy, startDrag, useStore, type Item } from "@/lib/store"
+import { ALL, endDrag, folderName, isFiltered, LOOSE, pick, reveal, selectList, selectPicked, set, setEnergy, sortBy, toggleKeyNotation, startDrag, useStore, type Item } from "@/lib/store"
 import { EnergyControl } from "./Energy"
 import { Tags } from "./Tags"
 
@@ -17,13 +17,27 @@ const OVERSCAN = 4
 
 const COLUMNS: [SortKey, string][] = [["title", "Título"], ["energy", "Energia"], ["tags", "Tags"], ["bpm", "BPM"], ["key", "Tom"], ["folder", "Pasta"], ["ext", "Tipo"], ["duration", "Tempo"]]
 
+/** O título alterna entre Camelot e nome da escala; a seta ao lado ordena. */
+function KeyColumn() {
+  const sort = useStore((s) => s.sort)
+  const notation = useStore((s) => s.keyNotation)
+  const sorted = sort.key === "key"
+  const Arrow = !sorted ? ArrowUpDownIcon : sort.dir > 0 ? ArrowUpIcon : ArrowDownIcon
+  return (
+    <div className={cn("flex h-full items-center gap-1 whitespace-nowrap", sorted && "font-medium text-foreground")}>
+      <button type="button" className="h-full hover:text-foreground" title={notation === "camelot" ? "Mostrar o nome da escala" : "Mostrar o código Camelot"} onClick={toggleKeyNotation}>Tom</button>
+      <button type="button" className={cn("grid h-full place-items-center hover:text-foreground", !sorted && "opacity-50")} title="Ordenar por tom" aria-label="Ordenar por tom" onClick={() => sortBy("key")}><Arrow className="size-3" /></button>
+    </div>
+  )
+}
+
 function Columns() {
   const sort = useStore((s) => s.sort)
   const Arrow = sort.dir > 0 ? ArrowUpIcon : ArrowDownIcon
   return (
     <div className="track-grid mx-3 h-7 shrink-0 border-b pr-3.5 pl-2.5 text-[11.5px] text-muted-foreground">
       <span />
-      {COLUMNS.map(([key, label]) => (
+      {COLUMNS.map(([key, label]) => key === "key" ? <KeyColumn key={key} /> : (
         <button
           key={key} type="button" title={`Ordenar por ${label.toLowerCase()}`} onClick={() => sortBy(key)}
           className={cn("flex h-full items-center gap-0.5 whitespace-nowrap hover:text-foreground", key === "duration" && "justify-end", sort.key === key && "font-medium text-foreground")}
@@ -36,6 +50,7 @@ function Columns() {
 }
 
 const Row = memo(function Row({ track, top, selected, state }: { track: Item; top: number; selected: boolean; state: "playing" | "paused" | null }) {
+  const notation = useStore((s) => s.keyNotation)
   const Cue = state === "playing" ? PauseIcon : PlayIcon
   return (
     <div
@@ -56,7 +71,7 @@ const Row = memo(function Row({ track, top, selected, state }: { track: Item; to
       <EnergyControl level={track.energy} onChange={(v) => void setEnergy([track.id], v)} />
       <Tags track={track} />
       <div className="text-xs tabular-nums">{track.bpm ? Math.round(track.bpm * 10) / 10 : ""}</div>
-      <div className="truncate text-xs text-muted-foreground">{keyLabel(track.key)}</div>
+      <div className="truncate text-xs text-muted-foreground">{keyLabel(track.key, notation)}</div>
       <div className="truncate text-xs text-muted-foreground" title={track.folder}>{track.folder ? folderName(track.folder) : "—"}</div>
       <div className="text-[11px] text-muted-foreground">{track.ext.toUpperCase()}</div>
       <div className="text-right text-xs text-muted-foreground tabular-nums">{track.duration ? time(track.duration) : ""}</div>

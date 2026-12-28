@@ -134,7 +134,7 @@
 
 @utility track-grid {
   display: grid;
-  grid-template-columns: 34px minmax(140px, 3fr) 66px minmax(80px, 2fr) 42px 92px minmax(0, 1fr) 40px 48px;
+  grid-template-columns: 34px minmax(140px, 3fr) 66px minmax(80px, 2fr) 42px 58px minmax(0, 1fr) 40px 48px;
   align-items: center;
   column-gap: 10px;
 }

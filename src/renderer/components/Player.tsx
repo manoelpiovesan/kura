@@ -80,6 +80,7 @@ function Seekbar({ duration }: { duration: number }) {
 
 export function Player() {
   const { id, playing, volume } = usePlayer()
+  const notation = useStore((s) => s.keyNotation)
   const [showGrid, setShowGrid] = useState(false)
   const track = useStore((s) => (id === null ? undefined : s.tracks.get(id)))
   const VolumeIcon = volume ? Volume2Icon : VolumeXIcon
@@ -109,7 +110,7 @@ export function Player() {
         <div className="flex min-w-0 items-center justify-end gap-4">
           {track && (
             <Button variant={showGrid ? "secondary" : "ghost"} size="sm" aria-pressed={showGrid} title="Conferir BPM e grade" className="shrink-0 tabular-nums" onClick={() => setShowGrid(!showGrid)}>
-              {track.bpm ? `${Math.round(track.bpm * 10) / 10} BPM` : "Grade"}{track.key && ` · ${keyLabel(track.key)}`}
+              {track.bpm ? `${Math.round(track.bpm * 10) / 10} BPM` : "Grade"}{track.key && ` · ${keyLabel(track.key, notation)}`}
             </Button>
           )}
           {track && <Tags track={track} focusable />}

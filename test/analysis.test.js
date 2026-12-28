@@ -52,9 +52,10 @@ test('silêncio não inventa resultado', () => {
 });
 
 test('tom em Camelot e por extenso', () => {
-  assert.equal(keyLabel('Gm'), '6A · G minor');
-  assert.equal(keyLabel('C'), '8B · C major');
-  assert.equal(keyLabel('F#m'), '11A · F# minor');
-  assert.equal(keyLabel(''), '');
+  assert.equal(keyLabel('Gm'), '6A');
+  assert.equal(keyLabel('Gm', 'name'), 'G minor');
+  assert.equal(keyLabel('C'), '8B');
+  assert.equal(keyLabel('F#m', 'name'), 'F# minor');
+  assert.equal(keyLabel('', 'name'), '');
   assert.ok(camelot('Am').order < camelot('C').order && camelot('C').order < camelot('Em').order);
 });

@@ -13,8 +13,9 @@ export function camelot(key) {
   return { code: `${i + 1}${minor ? 'A' : 'B'}`, name: `${note} ${minor ? 'minor' : 'major'}`, order: (i + 1) * 2 + (minor ? 0 : 1) };
 }
 
-/** "6A · G minor", ou "" sem tom. @param {string} key */
-export function keyLabel(key) {
+/** Um formato por vez: "6A" ou "G minor". Vazio sem tom. @param {string} key @param {"camelot" | "name"} notation */
+export function keyLabel(key, notation = 'camelot') {
   const c = camelot(key);
-  return c ? `${c.code} · ${c.name}` : '';
+  if (!c) return '';
+  return notation === 'name' ? c.name : c.code;
 }

@@ -159,9 +159,10 @@ const peaksFile = (t) => data('peaks', createHash('sha1').update(cacheKey(t)).di
 const methods = {
   init() {
     loadMeta();
-    return { ...library.snapshot(), volume: config.volume, sort: config.sort };
+    return { ...library.snapshot(), volume: config.volume, sort: config.sort, keyNotation: config.keyNotation };
   },
   setPreference(key, value) {
+    if (key === 'keyNotation' && (value === 'camelot' || value === 'name')) config.keyNotation = value;
     if (key === 'volume' && Number.isFinite(value)) config.volume = Math.min(1, Math.max(0, value));
     if (key === 'sort' && typeof value?.key === 'string') config.sort = { key: value.key, dir: value.dir === -1 ? -1 : 1 };
     config.save();
@@ -323,7 +324,7 @@ nativeTheme.on('updated', () => win?.setTitleBarOverlay?.(overlay()));
 // Sem "await" no topo do módulo: o Electron só fica pronto depois que ele termina de carregar.
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
-  config = new JsonStore(data('config.json'), { root: '', volume: 1, sort: { key: 'title', dir: 1 }, bounds: {}, maximized: false });
+  config = new JsonStore(data('config.json'), { root: '', volume: 1, sort: { key: 'title', dir: 1 }, keyNotation: 'camelot', bounds: {}, maximized: false });
   notes = new JsonStore(data('library.json'), { annotations: {} });
   cache = new JsonStore(data('cache.json'), { meta: {} });
   notes.onError = (err) => send('error', `Não foi possível salvar suas anotações: ${err.message}`);
