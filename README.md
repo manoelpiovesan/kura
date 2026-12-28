@@ -1,33 +1,144 @@
+<div align="center">
+
+<img src="docs/icon.png" alt="Kura icon" width="96">
+
 # Kura
 
-Organizador de músicas baixadas para Windows e Linux: pastas, energia de 1 a 5, tags e player com waveform.
+**Organize the music you download, right where it already lives.**
 
-- Os arquivos ficam onde estão. O app só os move de pasta, a seu pedido, e nunca altera o conteúdo nem sobrescreve outro arquivo.
-- Energia e tags ficam em `library.json`, fora das músicas: `~/.config/my-collection` no Linux, `%APPDATA%\my-collection` no Windows. Faça backup desse arquivo. (A pasta usa o primeiro nome do app.)
-- Música movida ou renomeada fora do app mantém as anotações: ela é reconhecida pelo conteúdo.
+Listen with a waveform, rate the energy, tag your tracks and sort them into folders. Kura is a desktop app for Windows and Linux.
 
-Toca MP3, WAV, FLAC, AIFF, M4A (AAC), OGG e Opus. WMA e ALAC aparecem na lista, mas não tocam.
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-black?style=for-the-badge)](#installation)
+[![Version](https://img.shields.io/github/v/tag/manoelpiovesan/kura?style=for-the-badge&label=version)](https://github.com/manoelpiovesan/kura/tags)
+[![Electron](https://img.shields.io/badge/Electron-45-47848f?style=for-the-badge&logo=electron&logoColor=white)](https://www.electronjs.org)
+[![React](https://img.shields.io/badge/React-19-61dafb?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
+[![Ko-Fi](https://img.shields.io/badge/Support-Ko--Fi-ff5f5f?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/L3L61SRB88)
 
-## Atalhos
+[Features](#features) •
+[Installation](#installation) •
+[Keyboard shortcuts](#keyboard-shortcuts) •
+[Development](#development)
 
-| Tecla | Ação |
-| --- | --- |
-| `Espaço` / `Enter` | Pausar / tocar a selecionada |
-| `1` a `5`, `0` | Definir energia, limpar |
-| `T` / `M` | Editar tags / mover para pasta |
-| `←` `→` | Voltar ou avançar 5 s (30 s com `Shift`) |
-| `Ctrl+Z` | Desfazer a última movimentação |
-| `Ctrl+F` / `Ctrl+N` | Buscar / nova pasta |
+</div>
 
-## Desenvolvimento
+![Kura playing a track, with the folder sidebar, the track list and the waveform](docs/interface.png)
+
+## Why use it
+
+A folder of downloads gets messy fast. File managers cannot tell you which track is calm and which one is for the peak of the night. Kura can:
+
+- **Your files stay where they are.** Nothing is imported or copied into the app. It reads your `Music` folder, or any folder you choose.
+- **Your audio is never touched.** No re-encoding and no writing to tags inside the files.
+- **Nothing gets overwritten.** If a file with the same name is already there, Kura does not move yours and tells you why.
+- **It stays fast.** Only the rows on screen are drawn, so large collections scroll smoothly.
+
+## Features
+
+| | |
+|---|---|
+| **Folders** | Browse, create, rename and move folders from the sidebar. Drag tracks or whole folders. Every change happens on disk and can be undone with `Ctrl+Z`. |
+| **Waveform player** | Click anywhere on the waveform to jump there. A track keeps playing while you move it. |
+| **Energy** | Rate each track from 1 to 5. |
+| **Tags** | Add as many as you like, to one track or to many at once. Right-click a tag to rename or remove it everywhere. |
+| **Filters** | Combine energy, tags and search. Require all the selected tags or any of them. Accents are ignored in the search. |
+| **External changes** | Move or rename a rated track outside the app and Kura recognizes it by its content, keeping your notes. |
+| **Light and dark** | Follows the system theme. |
+
+![The light theme, filtered by a tag](docs/filters.png)
+
+> [!NOTE]
+> The interface is currently in Portuguese. The screenshots use made-up tracks.
+
+## Installation
+
+There are no prebuilt downloads yet, so build the package from the source code. You need [Node.js](https://nodejs.org) 22.12 or newer.
 
 ```bash
+git clone https://github.com/manoelpiovesan/kura.git
+cd kura
 npm install
-npm start            # compila a interface e abre o app
-npm test
-npm run dist:linux   # .deb em dist/
-npm run dist:win     # .zip para Windows em dist/ (funciona também a partir do Linux)
-npm run dist:win:installer   # instalador .exe; precisa rodar no Windows
 ```
 
-`src/main` acessa o disco (`library.js` tem as regras de pastas e anotações); `src/renderer` é a interface, em React com shadcn/ui.
+**Linux (Debian, Ubuntu and derivatives)**
+
+```bash
+npm run dist:linux
+sudo apt install ./dist/kura-*-amd64.deb
+```
+
+**Windows**
+
+```bash
+npm run dist:win
+```
+
+Unzip `dist/kura-*-x64.zip` and run `Kura.exe`. To create a `setup.exe` installer instead, run `npm run dist:win:installer` on Windows.
+
+> [!NOTE]
+> - The app is not signed, so Windows may show a "Windows protected your PC" screen. Click **More info**, then **Run anyway**.
+> - The Windows build has not been tested on a real Windows machine yet.
+
+## Supported formats
+
+| Format | Playback |
+|---|---|
+| MP3, WAV, FLAC, AIFF, M4A (AAC), OGG, Opus | Yes |
+| WMA, ALAC | Listed, but not played |
+
+Tracks longer than 40 minutes in formats other than MP3, WAV and AIFF play without a waveform.
+
+## Keyboard shortcuts
+
+| Key | What it does |
+|---|---|
+| `Space` | Play or pause |
+| `Enter` | Play the selected track |
+| `↑` / `↓` | Move the selection (hold `Shift` to select a range) |
+| `←` / `→` | Seek 5 seconds (30 with `Shift`) |
+| `1`–`5` | Set the energy |
+| `0` | Clear the energy |
+| `T` | Edit tags |
+| `M` | Move to a folder |
+| `Ctrl+Z` | Undo the last move |
+| `Ctrl+A` | Select all |
+| `Ctrl+F` | Search |
+| `Ctrl+N` | New folder |
+
+## Where your data lives
+
+Energy and tags are stored in a single `library.json` file, apart from your music:
+
+| System | Folder |
+|---|---|
+| Linux | `~/.config/my-collection` |
+| Windows | `%APPDATA%\my-collection` |
+
+The folder uses the app's first name. **Back up `library.json`** if your ratings matter to you.
+
+## Development
+
+```bash
+npm start       # build the interface and open the app
+npm run build   # type check and build the interface
+npm test        # tests for folders, annotations and audio
+```
+
+| Path | What it is |
+|---|---|
+| `src/main/` | The Electron main process. `library.js` holds the folder and annotation rules. |
+| `src/renderer/` | The interface, built with React, Tailwind CSS and [shadcn/ui](https://ui.shadcn.com). |
+| `src/preload.cjs` | The bridge between the two. |
+| `test/` | Tests, run with `node --test`. |
+| `docs/` | Images used by this README. |
+
+## Contributing
+
+Bug reports and ideas are welcome in [Issues](https://github.com/manoelpiovesan/kura/issues). Each feature is developed in its own branch, with commit messages in English.
+
+## Support the project
+
+If you enjoy Kura and want to help it grow, you can support it on Ko-fi:
+
+<a href="https://ko-fi.com/L3L61SRB88">
+  <img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi">
+</a>
