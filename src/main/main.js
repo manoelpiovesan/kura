@@ -250,6 +250,9 @@ ipcMain.handle('call', async (_event, method, args) => {
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'";
 
+// A Essentia (WASM) precisa de "eval". A permissão vale só para o worker de análise, sem rede.
+const WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src data:";
+
 async function handle(request) {
   const [, area, ...rest] = decodeURIComponent(new URL(request.url).pathname).split('/');
   try {
@@ -264,7 +267,7 @@ async function handle(request) {
     const file = path.join(renderer, area, ...rest);
     if (!file.startsWith(renderer + path.sep)) return new Response(null, { status: 403 });
     return new Response(await fs.readFile(file), {
-      headers: { 'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream', 'Content-Security-Policy': CSP },
+      headers: { 'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream', 'Content-Security-Policy': path.basename(file).startsWith('analysis.worker-') ? WORKER_CSP : CSP },
     });
   } catch {
     return new Response(null, { status: 404 });

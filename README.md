@@ -10,6 +10,7 @@ Listen with a waveform, check BPM and key, rate the energy, tag your tracks and 
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-black?style=for-the-badge)](#installation)
 [![Version](https://img.shields.io/github/v/tag/manoelpiovesan/kura?style=for-the-badge&label=version)](https://github.com/manoelpiovesan/kura/tags)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-blue?style=for-the-badge)](LICENSE)
 [![Electron](https://img.shields.io/badge/Electron-45-47848f?style=for-the-badge&logo=electron&logoColor=white)](https://www.electronjs.org)
 [![React](https://img.shields.io/badge/React-19-61dafb?style=for-the-badge&logo=react&logoColor=black)](https://react.dev)
 [![Ko-Fi](https://img.shields.io/badge/Support-Ko--Fi-ff5f5f?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/L3L61SRB88)
@@ -81,7 +82,7 @@ Unzip `dist/kura-*-x64.zip` and run `Kura.exe`. To create a `setup.exe` installe
 
 ## About the analysis
 
-The analysis is Kura's own and runs on your computer. It assumes a steady tempo, as in most electronic music. **Check the results before you rely on them**: the first beat of the bar can be off, and key detection is the least reliable part. Tracks longer than 20 minutes are not analyzed. Results are stored in `library.json`, and your audio files are not changed.
+The analysis runs on your computer. Tempo and beatgrid are estimated by Kura's own code, and the key by [Essentia](https://github.com/MTG/essentia.js). It assumes a steady tempo, as in most electronic music. **Check the results before you rely on them**: the first beat of the bar can be off, and key detection is the least reliable part. Tracks longer than 20 minutes are not analyzed. Results are stored in `library.json`, and your audio files are not changed.
 
 ## Supported formats
 
@@ -139,6 +140,14 @@ npm test        # tests for folders, annotations, audio and analysis
 ## Contributing
 
 Bug reports and ideas are welcome in [Issues](https://github.com/manoelpiovesan/kura/issues). Each feature is developed in its own branch, with commit messages in English.
+
+## License
+
+Kura is free software under the [GNU Affero General Public License v3.0](LICENSE). You can use, study, change and share it. If you distribute a modified version, or let others use it over a network, you must publish your source code under the same license.
+
+Key detection uses [essentia.js](https://github.com/MTG/essentia.js) by the Music Technology Group (Universitat Pompeu Fabra), also under AGPL-3.0.
+
+Copyright (c) 2026 Manoel Piovesan.
 
 ## Support the project
 

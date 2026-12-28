@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { analyze } from '../src/renderer/lib/analysis.js';
+import { detectKey } from '../src/renderer/lib/key.js';
+
+const { Essentia, EssentiaWASM } = createRequire(import.meta.url)('essentia.js');
+const essentia = new Essentia(EssentiaWASM);
 
 const RATE = 22050;
 
@@ -35,11 +40,12 @@ for (const [bpm, offset] of [[124, 0.31], [128, 1.05], [90, 0.2], [140, 0.77], [
 }
 
 test('tom maior e menor', () => {
-  assert.equal(analyze(song({ bpm: 120, chord: [220, 261.63, 329.63] }), RATE).key, 'Am');
-  assert.equal(analyze(song({ bpm: 120, chord: [261.63, 329.63, 392] }), RATE).key, 'C');
-  assert.equal(analyze(song({ bpm: 120, chord: [185, 220, 277.18] }), RATE).key, 'F#m');
+  assert.equal(detectKey(essentia, song({ bpm: 120, chord: [220, 261.63, 329.63] }), RATE), 'Am');
+  assert.equal(detectKey(essentia, song({ bpm: 120, chord: [261.63, 329.63, 392] }), RATE), 'C');
+  assert.equal(detectKey(essentia, song({ bpm: 120, chord: [185, 220, 277.18] }), RATE), 'F#m');
 });
 
 test('silêncio não inventa resultado', () => {
-  assert.deepEqual(analyze(new Float32Array(RATE * 10), RATE), { bpm: 0, first: 0, key: '' });
+  assert.deepEqual(analyze(new Float32Array(RATE * 10), RATE), { bpm: 0, first: 0 });
+  assert.equal(detectKey(essentia, new Float32Array(RATE * 10), RATE), '');
 });

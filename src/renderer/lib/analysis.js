@@ -1,4 +1,4 @@
-// Estimativa de BPM, grade de batidas e tom. JavaScript puro, para rodar em um Web Worker e nos testes.
+// Estimativa de BPM e grade de batidas (o tom fica em key.js). JavaScript puro, para rodar em um Web Worker e nos testes.
 // Pensado para música de andamento constante (eletrônica); a grade pode ser corrigida no app.
 
 export const ANALYSIS_RATE = 22050;
@@ -196,71 +196,10 @@ function grid({ full, low, fps }, bpm, rate) {
   return ((((phase + down * period) / fps + latency) % bar) + bar) % bar;
 }
 
-const NOTES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-// Perfis de Krumhansl-Kessler.
-const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
-const MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
-
-function correlation(a, b) {
-  const mean = (v) => v.reduce((s, x) => s + x, 0) / v.length;
-  const ma = mean(a);
-  const mb = mean(b);
-  let num = 0;
-  let da = 0;
-  let db = 0;
-  for (let i = 0; i < a.length; i++) {
-    num += (a[i] - ma) * (b[i] - mb);
-    da += (a[i] - ma) ** 2;
-    db += (b[i] - mb) ** 2;
-  }
-  return num / Math.sqrt(da * db || 1);
-}
-
-/** Tom no formato do rekordbox ("Am", "F#"), ou "" se não houver notas suficientes. */
-function detectKey(samples, rate) {
-  const half = new Float32Array(samples.length >> 1);
-  for (let i = 0; i < half.length; i++) half[i] = (samples[2 * i] + samples[2 * i + 1]) / 2;
-  const sr = rate / 2;
-  const size = 8192;
-  const chroma = new Float64Array(12);
-  const lo = Math.floor((55 * size) / sr);
-  const hi = Math.ceil((1760 * size) / sr);
-  const frame = new Float64Array(12);
-  spectra(half, size, size / 2, (mag) => {
-    frame.fill(0);
-    for (let k = lo; k <= hi; k++) {
-      // Só picos: descarta o ruído de banda larga da percussão.
-      if (mag[k] <= mag[k - 1] || mag[k] < mag[k + 1]) continue;
-      const shift = (0.5 * (mag[k - 1] - mag[k + 1])) / (mag[k - 1] - 2 * mag[k] + mag[k + 1]);
-      const midi = 69 + 12 * Math.log2((((k + shift) * sr) / size) / 440);
-      const near = Math.round(midi);
-      const weight = Math.cos(Math.PI * (midi - near)) ** 2;
-      frame[((near % 12) + 12) % 12] += weight * mag[k];
-    }
-    const max = Math.max(...frame);
-    if (max > 1) for (let i = 0; i < 12; i++) chroma[i] += frame[i] / max;
-  });
-  if (!chroma.some((v) => v > 0)) return '';
-  let best = -2;
-  let key = '';
-  for (let tonic = 0; tonic < 12; tonic++) {
-    const rotated = Array.from({ length: 12 }, (_, i) => chroma[(tonic + i) % 12]);
-    for (const [profile, suffix] of [[MAJOR, ''], [MINOR, 'm']]) {
-      const c = correlation(rotated, profile);
-      if (c > best) {
-        best = c;
-        key = NOTES[tonic] + suffix;
-      }
-    }
-  }
-  return key;
-}
-
-/** @returns {{bpm:number, first:number, key:string}} bpm 0 quando não há pulso reconhecível. */
+/** @returns {{bpm:number, first:number}} bpm 0 quando não há pulso reconhecível. */
 export function analyze(samples, rate = ANALYSIS_RATE) {
   const env = onsets(samples, rate);
-  const key = detectKey(samples, rate);
-  if (samples.length < rate * 5 || !env.full.some((v) => v > 0)) return { bpm: 0, first: 0, key };
+  if (samples.length < rate * 5 || !env.full.some((v) => v > 0)) return { bpm: 0, first: 0 };
   const bpm = tempo(env.full.map((v, i) => v + env.low[i]), env.fps);
-  return { bpm, first: Math.round(grid(env, bpm, rate) * 1000) / 1000, key };
+  return { bpm, first: Math.round(grid(env, bpm, rate) * 1000) / 1000 };
 }
