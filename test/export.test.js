@@ -186,6 +186,29 @@ test('exportação interrompida continua de onde parou', async (t) => {
   assert.ok(next.plan.bytes < plan.bytes);
 });
 
+test('cancelar interrompe a cópia no meio e não deixa sobra', async (t) => {
+  const { music, usb, library, id, make, files } = await setup(t);
+  await fs.writeFile(path.join(music, 'grande.wav'), Buffer.alloc(10 * 1024 * 1024, 7));
+  await library.scan();
+  const seen = [];
+  const e = make();
+  e.onProgress = (bytes) => { seen.push(bytes); e.stop(); };
+  await e.plan(['.'], true);
+  await e.start();
+  await assert.rejects(e.track(id('grande.wav'), null), /cancelada/);
+  await e.abort();
+  assert.deepEqual(seen, [4 * 1024 * 1024]);
+  assert.ok(!(await files()).some((f) => f.includes('grande')));
+
+  const again = make();
+  again.onProgress = (bytes) => seen.push(bytes);
+  await again.plan(['.'], true);
+  await again.start();
+  await again.track(id('grande.wav'), null);
+  assert.equal(seen.at(-1), 10 * 1024 * 1024);
+  assert.equal(Buffer.compare(await fs.readFile(path.join(usb, 'Contents/grande.wav')), await fs.readFile(path.join(music, 'grande.wav'))), 0);
+});
+
 test('pendrive cheio: libera antes o que saiu da seleção, e segue válido se parar no meio', async (t) => {
   const { make, run, files } = await setup(t);
   await run(['.']);

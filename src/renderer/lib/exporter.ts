@@ -15,7 +15,13 @@ type State = {
   folders: string[]
   extras: boolean
   plan: Plan | null; error: string
-  running: { done: number; total: number; stopping: boolean } | null
+  running: {
+    done: number; total: number; stopping: boolean
+    /** Áudio já gravado e total a gravar, em bytes. */
+    copied: number; bytes: number
+    /** Segundos que faltam; null enquanto não dá para estimar. */
+    left: number | null
+  } | null
 }
 
 export const useExport = create<State>(() => ({
@@ -83,36 +89,53 @@ async function updatePlan() {
   }
 }
 
-export const cancelExport = () => set((s) => ({ running: s.running && { ...s.running, stopping: true } }))
+export function cancelExport() {
+  set((s) => ({ running: s.running && { ...s.running, stopping: true } }))
+  void call("stopExport")
+}
+
+let startedAt = 0
+window.api.on("export", (copied) => set((s) => {
+  if (!s.running) return {}
+  const elapsed = (Date.now() - startedAt) / 1000
+  // Nos primeiros segundos a velocidade ainda oscila demais para prever alguma coisa.
+  const left = elapsed < 5 ? null : (elapsed / copied) * (s.running.bytes - copied)
+  return { running: { ...s.running, copied, left } }
+}))
 
 export async function startExport() {
   const { root, folders, extras, running } = get()
   if (!root || running) return
-  set({ running: { done: 0, total: 0, stopping: false }, open: false })
+  set({ running: { done: 0, total: 0, stopping: false, copied: 0, bytes: 0, left: null }, open: false })
   const analyst = createAnalyst()
+  let plain = 0
+  const prepare = async (job?: Plan["work"][number]) => {
+    if (!job?.waves) return null
+    try {
+      const result = await analyst.run({ samples: await decodeMono(job.id), grid: job.grid, lead: job.lead })
+      if (result.grid) patch(await call("setAnalysis", job.id, result.grid))
+      return result.waves
+    } catch {
+      plain++ // segue sem análise: o CDJ toca do mesmo jeito
+      return null
+    }
+  }
+  const checkStop = () => { if (get().running!.stopping) throw new Error("Cancelada") }
   try {
-    const { work } = await call("startExport", root, folders, extras)
-    set((s) => ({ running: { done: 0, total: work.length, stopping: s.running!.stopping } }))
-    let plain = 0
-    for (const job of work) {
-      if (get().running!.stopping) {
-        await call("abortExport")
-        toast("Exportação cancelada", { description: "O pendrive continua com a lista anterior. Da próxima vez, o que já foi copiado é aproveitado." })
-        return
-      }
-      let waves = null
-      if (job.waves) {
-        try {
-          const result = await analyst.run({ samples: await decodeMono(job.id), grid: job.grid, lead: job.lead })
-          if (result.grid) patch(await call("setAnalysis", job.id, result.grid))
-          waves = result.waves
-        } catch {
-          plain++ // segue sem análise: o CDJ toca do mesmo jeito
-        }
-      }
+    const { work, bytes } = await call("startExport", root, folders, extras)
+    set((s) => ({ running: { ...s.running!, total: work.length, bytes } }))
+    startedAt = Date.now()
+    let next = prepare(work[0])
+    for (const [i, job] of work.entries()) {
+      checkStop()
+      const waves = await next
+      checkStop()
+      // Enquanto esta é copiada, a seguinte já é analisada.
+      next = prepare(work[i + 1])
       await call("exportTrack", job.id, waves)
       set((s) => ({ running: { ...s.running!, done: s.running!.done + 1 } }))
     }
+    checkStop()
     const count = await call("finishExport")
     toast.success(`${plural(count, "música", "músicas")} no pendrive`, {
       duration: 12000,
@@ -120,7 +143,8 @@ export async function startExport() {
     })
   } catch (err) {
     await call("abortExport").catch(() => {})
-    toast.error("A exportação parou", { description: (err as Error).message, duration: 12000 })
+    if (get().running!.stopping) toast("Exportação cancelada", { description: "O pendrive continua com a lista anterior. Da próxima vez, o que já foi copiado é aproveitado." })
+    else toast.error("A exportação parou", { description: (err as Error).message, duration: 12000 })
   } finally {
     analyst.stop()
     set({ running: null })

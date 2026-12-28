@@ -5,7 +5,7 @@ import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { cancelExport, chooseDrive, isIncluded, openExport, refreshDrives, setExtras, startExport, toggleFolder, useExport } from "@/lib/exporter"
-import { bytes, compare, number, parentOf, plural } from "@/lib/format"
+import { bytes, compare, longTime, number, parentOf, plural } from "@/lib/format"
 import { folderName, LOOSE, selectCounts, useStore } from "@/lib/store"
 import { ProgressStrip } from "./AnalysisProgress"
 
@@ -21,9 +21,14 @@ export function ExportButton() {
 export function ExportProgress() {
   const running = useExport((s) => s.running)
   if (!running) return null
-  const { done, total, stopping } = running
-  const text = stopping ? "Cancelando…" : !total ? "Preparando o pendrive…" : done < total ? `Exportando ${number(done + 1)} de ${number(total)}` : "Finalizando…"
-  return <ProgressStrip text={text} done={done} total={Math.max(1, total)} cancelLabel="Cancelar a exportação" onCancel={cancelExport} />
+  const { done, total, stopping, copied, bytes: size, left } = running
+  const detail = [
+    `Exportando ${number(done + 1)} de ${number(total)}`,
+    size > 0 && `${bytes(copied)} de ${bytes(size)}`,
+    left !== null && copied < size && (left < 60 ? "falta menos de 1 min" : `faltam ${longTime(left)}`),
+  ].filter(Boolean).join(" · ")
+  const text = stopping ? "Cancelando…" : !total ? "Preparando o pendrive…" : done < total ? detail : "Finalizando…"
+  return <ProgressStrip text={text} done={size ? copied : done} total={(size || total) || 1} cancelLabel="Cancelar a exportação" onCancel={cancelExport} />
 }
 
 function Drives() {

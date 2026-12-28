@@ -137,6 +137,7 @@ async function openDrive(root) {
   if (!drive.readable) throw new UserError('Os CDJs não leem este pendrive. Ele precisa estar formatado em FAT32.');
   return new UsbExport({
     root, library, metaOf, thumbs,
+    onProgress: (bytes) => send('export', bytes),
     keyName: (key) => (config.keyNotation === 'camelot' ? camelot(key)?.code : key) ?? '',
     free: async () => (await fs.statfs(root).then((s) => s.bavail * s.bsize)),
   });
@@ -264,6 +265,7 @@ const methods = {
     usb = null;
     return count;
   }),
+  stopExport: () => usb?.stop(),
   async abortExport() {
     const current = usb;
     usb = null;

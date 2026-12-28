@@ -128,11 +128,39 @@ async function simplifyWav(file) {
   }
 }
 
-async function copyAudio(from, to, ext) {
+const BLOCK = 4 * 1024 * 1024;
+
+/**
+ * Copia em blocos, esperando cada um chegar ao pendrive. Sem isso o sistema guarda tudo na memória,
+ * diz que terminou e só depois grava: o progresso não teria relação com a realidade.
+ */
+async function copyBlocks(from, to, onBlock) {
+  const source = await fs.open(from, 'r');
+  try {
+    const target = await fs.open(to, 'w');
+    try {
+      const buf = Buffer.alloc(BLOCK);
+      for (let at = 0; ;) {
+        const { bytesRead } = await source.read(buf, 0, BLOCK, at);
+        if (!bytesRead) break;
+        await target.writeFile(buf.subarray(0, bytesRead));
+        await target.datasync();
+        at += bytesRead;
+        onBlock(bytesRead);
+      }
+    } finally {
+      await target.close();
+    }
+  } finally {
+    await source.close();
+  }
+}
+
+async function copyAudio(from, to, ext, onBlock) {
   await fs.mkdir(path.dirname(to), { recursive: true });
   const tmp = `${to}.kura-tmp`;
   try {
-    await fs.copyFile(from, tmp);
+    await copyBlocks(from, tmp, onBlock);
     if (ext === 'wav') await simplifyWav(tmp);
     const fh = await fs.open(tmp, 'r+');
     try {
@@ -163,11 +191,12 @@ export const inside = (folders, t) =>
 
 /**
  * root: raiz do pendrive.
+ * onProgress(bytes): total de áudio já gravado nesta exportação.
  * metaOf(track): metadados do arquivo. thumbs(track): { small, large } em JPEG, ou null. keyName(key): texto do tom.
  */
 export class UsbExport {
-  constructor({ root, library, metaOf, thumbs, keyName, free }) {
-    Object.assign(this, { root, library, metaOf, thumbs, keyName, free });
+  constructor({ root, library, metaOf, thumbs, keyName, free, onProgress = () => {} }) {
+    Object.assign(this, { root, library, metaOf, thumbs, keyName, free, onProgress, copied: 0, stopped: false });
   }
 
   #abs(device) {
@@ -282,7 +311,11 @@ export class UsbExport {
     // A música saiu da coleção enquanto as outras eram copiadas: segue sem ela.
     if (!await fs.access(this.library.abs(t.path)).then(() => true, () => false)) return false;
     if (item.copy) {
-      await copyAudio(this.library.abs(t.path), this.#abs(device), t.ext);
+      await copyAudio(this.library.abs(t.path), this.#abs(device), t.ext, (bytes) => {
+        if (this.stopped) throw new UserError('Exportação cancelada.');
+        this.copied += bytes;
+        this.onProgress(this.copied);
+      });
       await this.#artwork(t, entry);
     }
     if (waves) {
@@ -351,6 +384,11 @@ export class UsbExport {
     await this.#prune(true);
     await this.#manifest(this.files);
     return ready.length;
+  }
+
+  /** Interrompe a cópia em andamento no próximo bloco; o arquivo incompleto é apagado. */
+  stop() {
+    this.stopped = true;
   }
 
   /** Guarda o que já foi copiado, para a próxima exportação continuar daí. */

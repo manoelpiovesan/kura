@@ -36,6 +36,7 @@ type Api = {
   startExport(root: string, folders: string[], extras: boolean): Plan
   exportTrack(id: number, waves: Waves | null): boolean
   finishExport(): number
+  stopExport(): void
   abortExport(): void
   soundcloudUser(): string
   soundcloudLikes(user: string, next?: string): { tracks: Like[]; next: string | null }
@@ -61,6 +62,7 @@ declare global {
       on(channel: "meta", fn: (items: (Meta & { id: number })[]) => void): void
       on(channel: "error", fn: (text: string) => void): void
       on(channel: "download", fn: (percent: number) => void): void
+      on(channel: "export", fn: (bytes: number) => void): void
     }
   }
 }
