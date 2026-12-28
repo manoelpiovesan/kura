@@ -14,6 +14,9 @@ const MAX_SECONDS = 20 * 60
 /** Fila de análise, uma música por vez para não pesar no computador. */
 export const useAnalyzer = create<{ queue: number[]; done: number; failed: number }>(() => ({ queue: [], done: 0, failed: 0 }))
 
+// Músicas em que o usuário pediu para trocar até a grade corrigida à mão.
+const replacing = new Set<number>()
+
 let worker: Worker | null = null
 let running = false
 
@@ -32,10 +35,15 @@ function run(samples: Float32Array) {
 
 export const canAnalyze = (id: number) => (useStore.getState().tracks.get(id)?.duration ?? 0) <= MAX_SECONDS
 
-export function analyzeTracks(ids: number[]) {
+/** Desiste de trocar a grade: o usuário acabou de corrigi-la enquanto a análise corria. */
+export const keepGrid = (id: number) => void replacing.delete(id)
+
+/** Grades corrigidas à mão são mantidas, a não ser com `replace`. */
+export function analyzeTracks(ids: number[], replace = false) {
   const { queue } = useAnalyzer.getState()
   const fresh = ids.filter((id) => !queue.includes(id) && canAnalyze(id))
   if (ids.length && !fresh.length && !ids.some((id) => queue.includes(id))) toast("Músicas com mais de 20 minutos não são analisadas")
+  if (replace) for (const id of fresh) replacing.add(id)
   useAnalyzer.setState({ queue: [...queue, ...fresh] })
   void work()
 }
@@ -48,7 +56,10 @@ export function analyzeFolder(folder: string) {
   analyzeTracks(missing.map((t) => t.id))
 }
 
-export const cancelAnalysis = () => useAnalyzer.setState({ queue: [], done: 0, failed: 0 })
+export function cancelAnalysis() {
+  replacing.clear()
+  useAnalyzer.setState({ queue: [], done: 0, failed: 0 })
+}
 
 async function work() {
   if (running) return
@@ -60,14 +71,17 @@ async function work() {
       if (useStore.getState().tracks.has(id)) {
         const result = await run(await decodeMono(id))
         // Cancelado no meio do caminho: descarta.
-        if (useAnalyzer.getState().queue[0] === id) patch(await call("setAnalysis", id, result))
+        if (useAnalyzer.getState().queue[0] === id) patch(await call("setAnalysis", id, { ...result, replace: replacing.has(id) }))
         ok = true
       }
     } catch {
       ok = false
     }
     const s = useAnalyzer.getState()
-    if (s.queue[0] === id) useAnalyzer.setState({ queue: s.queue.slice(1), done: s.done + 1, failed: s.failed + (ok ? 0 : 1) })
+    if (s.queue[0] === id) {
+      replacing.delete(id)
+      useAnalyzer.setState({ queue: s.queue.slice(1), done: s.done + 1, failed: s.failed + (ok ? 0 : 1) })
+    }
   }
   const { failed } = useAnalyzer.getState()
   if (failed) toast.error(`${plural(failed, "música não pôde ser analisada", "músicas não puderam ser analisadas")}`)

@@ -3,7 +3,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { analyzeTracks, useAnalyzer } from "@/lib/analyzer"
+import { analyzeTracks, keepGrid, useAnalyzer } from "@/lib/analyzer"
 import { ANALYSIS_RATE } from "@/lib/analysis"
 import { call } from "@/lib/api"
 import { decodeMono } from "@/lib/audio-data"
@@ -90,9 +90,10 @@ export function BeatGrid({ track }: { track: Item }) {
   }, [zoom])
 
   const save = async (bpm: number, first: number) => {
+    keepGrid(track.id)
     // O primeiro compasso é sempre o primeiro que cabe dentro da música.
     const bar = bpm ? 240 / bpm : 1
-    patch(await call("setAnalysis", track.id, { bpm: Math.round(bpm * 100) / 100, first: ((first % bar) + bar) % bar, key: track.key }))
+    patch(await call("setAnalysis", track.id, { bpm: Math.round(bpm * 100) / 100, first: ((first % bar) + bar) % bar, key: track.key, manual: true }))
   }
   const apply = (bpm: number, first = track.first) => save(bpm, first).catch(() => {})
   const beat = track.bpm ? 60 / track.bpm : 0
@@ -117,7 +118,7 @@ export function BeatGrid({ track }: { track: Item }) {
         <Button variant="outline" size="icon-xs" title="Mover 10 ms para trás" aria-label="Grade para trás" disabled={!track.bpm} onClick={() => apply(track.bpm, track.first - 0.01)}><ChevronLeftIcon /></Button>
         <Button variant="outline" size="icon-xs" title="Mover 10 ms para a frente" aria-label="Grade para a frente" disabled={!track.bpm} onClick={() => apply(track.bpm, track.first + 0.01)}><ChevronRightIcon /></Button>
         <Button variant="outline" size="xs" title="Marca o início do compasso na posição atual" disabled={!beat} onClick={() => apply(track.bpm, audio.currentTime)}>1º tempo aqui</Button>
-        <Button variant="ghost" size="xs" className="ml-3" disabled={busy} onClick={() => analyzeTracks([track.id])}>{busy ? "Analisando…" : "Analisar de novo"}</Button>
+        <Button variant="ghost" size="xs" className="ml-3" title="Refaz a análise e descarta as correções da grade" disabled={busy} onClick={() => analyzeTracks([track.id], true)}>{busy ? "Analisando…" : "Analisar de novo"}</Button>
       </div>
     </div>
   )

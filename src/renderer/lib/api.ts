@@ -16,7 +16,7 @@ type Api = {
   init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation }
   setPreference(key: "volume" | "sort" | "keyNotation", value: number | Sort | KeyNotation): void
   setEnergy(ids: number[], energy: number): Track[]
-  setAnalysis(id: number, grid: { bpm: number; first: number; key: string }): Track[]
+  setAnalysis(id: number, grid: { bpm: number; first: number; key: string; manual?: boolean; replace?: boolean }): Track[]
   download(url: string): { added: string[]; skipped: string[] }
   cancelDownload(): void
   soundcloudUser(): string

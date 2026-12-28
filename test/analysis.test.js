@@ -40,6 +40,48 @@ for (const [bpm, offset] of [[124, 0.31], [128, 1.05], [90, 0.2], [140, 0.77], [
   });
 }
 
+/**
+ * House com bumbo igual nos quatro tempos: nada no volume denuncia o "1", só as entradas e saídas a cada 8 compassos.
+ * O acorde soa desde o zero, então o início do áudio também não ajuda.
+ */
+function house({ bpm, offset, bass = 0, clap = 0, seconds = 90 }) {
+  const out = new Float32Array(RATE * seconds);
+  const beat = 60 / bpm;
+  let seed = 7;
+  const noise = () => ((seed = (seed * 16807) % 2147483647) / 1073741823.5) - 1;
+  const add = (at, length, wave) => {
+    const from = Math.round(at * RATE);
+    for (let i = 0; i < length && from + i < out.length; i++) out[from + i] += wave(i);
+  };
+  // Só agudos, como um chimbal de verdade.
+  let last = 0;
+  const hiss = () => { const v = noise(); const d = v - last; last = v; return d / 2; };
+  // O bumbo cai de uns 300 Hz para 50 Hz.
+  const kick = (i) => Math.sin(2 * Math.PI * ((50 * i) / RATE + 2.5 * (1 - Math.exp(-i / 220)))) * Math.exp(-i / 900);
+  const tone = (hz, i) => Math.sin((2 * Math.PI * hz * i) / RATE);
+  for (let i = 0; i < out.length; i++) out[i] = 0.03 * tone(220, i);
+  for (let n = 0; offset + n * beat < seconds; n++) {
+    const section = Math.floor(n / 32);
+    const at = offset + n * beat;
+    add(at, 2200, (i) => 0.6 * kick(i) + 0.1 * noise() * Math.exp(-i / 40));
+    if (section % 4 !== 0) add(at + beat / 2, 1800, (i) => 0.3 * hiss() * Math.exp(-i / 500));
+    if (section % 4 !== 2) add(at + beat / 2, 4000, (i) => bass * [70, 140, 280, 560, 1120].reduce((s, hz) => s + tone(hz, i), 0) * Math.exp(-i / 1500));
+    if (section % 3 !== 0 && n % 2 === 1) add(at, 2500, (i) => clap * noise() * Math.exp(-i / 500));
+  }
+  return out;
+}
+
+for (const [name, options] of [
+  ['baixo forte no contratempo', { bpm: 128, offset: 0.3, bass: 0.3 }],
+  ['"1" sem acento e palma forte no 2 e no 4', { bpm: 130, offset: 0.75, bass: 0.1, clap: 0.3 }],
+]) {
+  test(`grade: ${name}`, () => {
+    const r = analyze(house(options), RATE);
+    assert.ok(Math.abs(r.bpm - options.bpm) < 0.05, `bpm ${r.bpm}`);
+    assert.ok(gridError(r.first, options.offset, options.bpm) < 0.02, `primeiro tempo ${r.first}`);
+  });
+}
+
 test('tom maior e menor', () => {
   assert.equal(detectKey(essentia, song({ bpm: 120, chord: [220, 261.63, 329.63] }), RATE), 'Am');
   assert.equal(detectKey(essentia, song({ bpm: 120, chord: [261.63, 329.63, 392] }), RATE), 'C');

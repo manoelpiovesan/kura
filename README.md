@@ -85,7 +85,7 @@ Unzip `dist/kura-*-x64.zip` and run `Kura.exe`. To create a `setup.exe` installe
 
 ## About the analysis
 
-The analysis runs on your computer. Tempo and beatgrid are estimated by Kura's own code, and the key by [Essentia](https://github.com/MTG/essentia.js). It assumes a steady tempo, as in most electronic music. **Check the results before you rely on them**: the first beat of the bar can be off, and key detection is the least reliable part. Tracks longer than 20 minutes are not analyzed. Results are stored in `library.json`, and your audio files are not changed.
+The analysis runs on your computer. Tempo and beatgrid are estimated by Kura's own code, and the key by [Essentia](https://github.com/MTG/essentia.js). It assumes a steady tempo, as in most electronic music. **Check the results before you rely on them**: the first beat of the bar can be off, and key detection is the least reliable part. Tracks longer than 20 minutes are not analyzed. Grids you fix by hand are kept when you analyze a list or selection again; only **Analisar de novo**, under the zoomed view, replaces them. Results are stored in `library.json`, and your audio files are not changed.
 
 ## Downloading
 

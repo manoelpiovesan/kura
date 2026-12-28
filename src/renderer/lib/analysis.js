@@ -7,6 +7,10 @@ const HOP = 256;
 const FRAME = 1024;
 const MIN_BPM = 70;
 const MAX_BPM = 180;
+// Limites (Hz) das bandas usadas para achar a grade: bumbo, baixo, médios e chimbal.
+const EDGES = [110, 200, 400, 1000, 3000, 6000];
+const BANDS = EDGES.length + 1;
+const BINS = 64; // divisões de uma batida
 
 /** FFT radix-2 no lugar. */
 function fft(re, im) {
@@ -69,27 +73,34 @@ function highpass(env, radius) {
   });
 }
 
-/** Envelopes de ataques: espectro todo e só os graves (bumbo). */
+/** Envelopes de ataques (espectro todo e só os graves) e, por banda, ataques e energia acumulada. */
 function onsets(samples, rate) {
   const frames = Math.max(0, Math.floor((samples.length - FRAME) / HOP) + 1);
   const full = new Float64Array(frames);
   const low = new Float64Array(frames);
+  const flux = new Float64Array(frames * BANDS);
+  const sums = new Float64Array((frames + 1) * BANDS);
+  const bandOf = Uint8Array.from({ length: FRAME / 2 }, (_, k) => EDGES.filter((hz) => (k * rate) / FRAME >= hz).length);
   const lowBins = Math.ceil((160 * FRAME) / rate);
   let prev = new Float64Array(FRAME / 2);
   let now = new Float64Array(FRAME / 2);
   spectra(samples, FRAME, HOP, (mag, f) => {
+    const row = f * BANDS;
+    for (let k = 0; k < BANDS; k++) sums[row + BANDS + k] = sums[row + k];
     for (let k = 1; k < mag.length; k++) {
+      sums[row + BANDS + bandOf[k]] += mag[k] * mag[k];
       now[k] = Math.log1p(10 * mag[k]);
       const rise = now[k] - prev[k];
       if (f && rise > 0) {
         full[f] += rise;
+        flux[row + bandOf[k]] += rise;
         if (k <= lowBins) low[f] += rise;
       }
     }
     [prev, now] = [now, prev];
   });
   const radius = Math.round((0.25 * rate) / HOP);
-  return { full: highpass(full, radius), low: highpass(low, radius), fps: rate / HOP };
+  return { full: highpass(full, radius), low: highpass(low, radius), flux, sums, frames, fps: rate / HOP };
 }
 
 /** Quanto o envelope "pulsa" na frequência dada (Hz), incluindo harmônicos. */
@@ -156,44 +167,119 @@ function tempo(env, fps) {
   return Math.abs(bpm - Math.round(bpm)) < 0.06 ? Math.round(bpm) : Math.round(bpm * 100) / 100;
 }
 
-/** Instante da primeira batida do compasso, em segundos. */
-function grid({ full, low, fps }, bpm, rate) {
-  const period = (60 * fps) / bpm;
-  const bins = Math.max(8, Math.round(period * 4));
-  const fold = new Float64Array(bins);
-  // Cada envelope tem escala própria; normalizados, o bumbo decide e o chimbal não o engole.
-  const total = (env) => env.reduce((s, v) => s + v, 0) || 1;
-  const fullScale = 1 / total(full);
-  const lowScale = total(low) > 1 ? 1 / total(low) : 0;
-  const accent = (i) => low[i] * lowScale * 3 + full[i] * fullScale;
-  for (let i = 0; i < full.length; i++) {
-    const x = (((i % period) / period) * bins) % bins;
-    const a = Math.floor(x);
-    const v = accent(i);
-    fold[a] += v * (1 - (x - a));
-    fold[(a + 1) % bins] += v * (x - a);
-  }
-  let peak = 0;
-  for (let i = 1; i < bins; i++) if (fold[i] > fold[peak]) peak = i;
-  const l = fold[(peak - 1 + bins) % bins];
-  const r = fold[(peak + 1) % bins];
-  const shift = l - 2 * fold[peak] + r ? (0.5 * (l - r)) / (l - 2 * fold[peak] + r) : 0;
-  const phase = (((peak + shift) / bins) * period + period) % period;
+/** Dobra o fluxo de cada banda em uma única batida e normaliza: 0 é o nível comum, 1 é o maior ataque. */
+function foldBeat({ flux, frames }, period) {
+  return Array.from({ length: BANDS }, (_, k) => {
+    const fold = new Float64Array(BINS);
+    for (let i = 0; i < frames; i++) {
+      const x = ((i % period) / period) * BINS;
+      const a = Math.floor(x) % BINS;
+      const part = x - Math.floor(x);
+      const v = flux[i * BANDS + k];
+      fold[a] += v * (1 - part);
+      fold[(a + 1) % BINS] += v * part;
+    }
+    const base = Float64Array.from(fold).sort()[BINS >> 1];
+    const range = Math.max(...fold) - base;
+    return fold.map((v) => (range > 0 ? Math.max(0, (v - base) / range) : 0));
+  });
+}
 
-  // O "1" do compasso costuma ser onde a música mais muda: somamos os ataques por posição (1 a 4).
-  const strength = [0, 0, 0, 0];
-  for (let beat = 0; ; beat++) {
-    const i = Math.round(phase + beat * period);
-    if (i >= full.length) break;
-    let v = 0;
-    for (let j = Math.max(0, i - 2); j <= Math.min(full.length - 1, i + 2); j++) v = Math.max(v, accent(j));
-    strength[beat % 4] += v;
+const wrap = (i, n) => ((i % n) + n) % n;
+
+/** Posições possíveis da batida (0 a BINS): o maior ataque e os picos a 1/4, 1/2 e 3/4 de batida dele. */
+function phases(fold) {
+  const sum = new Float64Array(BINS);
+  // O chiado acima de 6 kHz fica de fora: ele marca o contratempo, não a batida.
+  for (const band of fold.slice(0, BANDS - 1)) {
+    for (let b = 0; b < BINS; b++) sum[b] += band[b] + 0.5 * (band[wrap(b - 1, BINS)] + band[(b + 1) % BINS]);
   }
-  const down = strength.indexOf(Math.max(...strength));
+  const peak = sum.indexOf(Math.max(...sum));
+  return [0, 1, 2, 3].map((quarter) => {
+    const center = peak + (quarter * BINS) / 4;
+    let top = center;
+    if (quarter) for (let b = center - 5; b <= center + 5; b++) if (sum[wrap(b, BINS)] > sum[wrap(top, BINS)]) top = b;
+    const l = sum[wrap(top - 1, BINS)];
+    const m = sum[wrap(top, BINS)];
+    const r = sum[wrap(top + 1, BINS)];
+    const curve = l - 2 * m + r;
+    const shift = m >= l && m >= r && curve < 0 ? (0.5 * (l - r)) / curve : 0;
+    return wrap(top + shift, BINS);
+  });
+}
+
+/** Quanto a posição parece uma batida: bumbo e médios nela, chimbal meia batida depois. */
+function beatness(fold, phase) {
+  const at = (k, b) => {
+    let v = 0;
+    for (let j = -2; j <= 2; j++) v = Math.max(v, fold[k][wrap(Math.round(b) + j, BINS)]);
+    return v;
+  };
+  const half = phase + BINS / 2;
+  let score = at(0, phase) + at(1, phase);
+  for (let k = 2; k < 5; k++) score += at(k, phase) - 0.5 * at(k, half);
+  for (let k = 5; k < BANDS; k++) score += 1.5 * (at(k, half) - at(k, phase));
+  return score;
+}
+
+const share = (v) => {
+  const total = v.reduce((s, x) => s + x, 0);
+  return v.map((x) => (total > 0 ? x / total : 0));
+};
+
+/**
+ * Chance de cada batida (1 a 4) ser o começo do compasso. Elementos entram e saem da música no "1",
+ * então comparamos a energia das 4 batidas de antes e de depois de cada batida. A força do bumbo desempata.
+ */
+function downbeats({ sums, frames }, phase, period) {
+  const beats = Math.floor((frames - phase) / period);
+  const energy = new Float64Array(Math.max(0, beats) * BANDS);
+  const accent = [0, 0, 0, 0];
+  for (let q = 0; q < beats; q++) {
+    const a = Math.round(phase + q * period);
+    const z = Math.min(frames, Math.round(phase + (q + 1) * period));
+    for (let k = 0; k < BANDS; k++) energy[q * BANDS + k] = Math.log10((sums[z * BANDS + k] - sums[a * BANDS + k]) / (z - a) + 0.01);
+    accent[q % 4] += (sums[z * BANDS] - sums[a * BANDS]) / (z - a);
+  }
+  // O piso evita que, sem mudança nenhuma na música, o ruído decida.
+  const change = [0, 0, 0, 0].fill(beats * 0.01);
+  for (let q = 1; q <= beats - 4; q++) {
+    // Perto do começo há menos de 4 batidas para trás, mas é ali que o bumbo costuma entrar.
+    const span = Math.min(4, q);
+    for (let k = 0; k < BANDS; k++) {
+      let diff = 0;
+      for (let j = 0; j < span; j++) diff += energy[(q + j) * BANDS + k] - energy[(q - 1 - j) * BANDS + k];
+      change[q % 4] += (diff / span) ** 2;
+    }
+  }
+  const accents = share(accent);
+  return share(change).map((v, i) => 8 * v + accents[i]);
+}
+
+/** Instante da primeira batida do compasso, em segundos. */
+function grid(env, bpm, rate, start) {
+  const period = (60 * env.fps) / bpm;
+  const bar = 240 / bpm;
   // O fluxo espectral acusa o ataque quando ele entra na janela, antes do centro dela.
   const latency = (FRAME * 0.75) / rate;
-  const bar = 240 / bpm;
-  return ((((phase + down * period) / fps + latency) % bar) + bar) % bar;
+  const fold = foldBeat(env, period);
+  let best = -Infinity;
+  let first = 0;
+  for (const bin of phases(fold)) {
+    const phase = (bin / BINS) * period;
+    const beat = beatness(fold, bin);
+    downbeats(env, phase, period).forEach((down, i) => {
+      const at = wrap((phase + i * period) / env.fps + latency, bar);
+      // O áudio costuma começar no "1": serve só de desempate.
+      const gap = wrap(at - start, bar);
+      const score = beat + down + (Math.min(gap, bar - gap) < (0.12 * bar) / 4 ? 0.5 : 0);
+      if (score > best) {
+        best = score;
+        first = at;
+      }
+    });
+  }
+  return first;
 }
 
 /** @returns {{bpm:number, first:number}} bpm 0 quando não há pulso reconhecível. */
@@ -201,5 +287,6 @@ export function analyze(samples, rate = ANALYSIS_RATE) {
   const env = onsets(samples, rate);
   if (samples.length < rate * 5 || !env.full.some((v) => v > 0)) return { bpm: 0, first: 0 };
   const bpm = tempo(env.full.map((v, i) => v + env.low[i]), env.fps);
-  return { bpm, first: Math.round(grid(env, bpm, rate) * 1000) / 1000 };
+  const start = Math.max(0, samples.findIndex((v) => Math.abs(v) >= 0.01)) / rate;
+  return { bpm, first: Math.round(grid(env, bpm, rate, start) * 1000) / 1000 };
 }
