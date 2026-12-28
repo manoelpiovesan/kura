@@ -84,6 +84,8 @@ const SORTS: Record<SortKey, (a: Item, b: Item) => number> = {
   folder: (a, b) => compare(a.folder, b.folder),
   ext: (a, b) => compare(a.ext, b.ext),
   duration: (a, b) => a.duration - b.duration,
+  bpm: (a, b) => a.bpm - b.bpm,
+  key: (a, b) => compare(a.key, b.key),
 }
 
 export const selectList = memo(
@@ -151,7 +153,7 @@ export function loadMeta(items: (Meta & { id: number })[]) {
   set({ meta, tracks })
 }
 
-function patch(views: Track[]) {
+export function patch(views: Track[]) {
   const { meta } = get()
   const tracks = new Map(get().tracks)
   for (const v of views) tracks.set(v.id, item(v, meta.get(v.id)))

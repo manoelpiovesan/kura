@@ -6,7 +6,7 @@
 
 **Organize the music you download, right where it already lives.**
 
-Listen with a waveform, rate the energy, tag your tracks and sort them into folders. Kura is a desktop app for Windows and Linux.
+Listen with a waveform, check BPM and key, rate the energy, tag your tracks and sort them into folders. Kura is a desktop app for Windows and Linux.
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-black?style=for-the-badge)](#installation)
 [![Version](https://img.shields.io/github/v/tag/manoelpiovesan/kura?style=for-the-badge&label=version)](https://github.com/manoelpiovesan/kura/tags)
@@ -39,6 +39,7 @@ A folder of downloads gets messy fast. File managers cannot tell you which track
 | **Folders** | Browse, create, rename and move folders from the sidebar. Drag tracks or whole folders. Every change happens on disk and can be undone with `Ctrl+Z`. |
 | **Waveform player** | Click anywhere on the waveform to jump there. A track keeps playing while you move it. |
 | **Energy** | Rate each track from 1 to 5. |
+| **BPM, beatgrid and key** | Estimated when you play a track, or for a whole list at once. A zoomed view lets you fix the BPM, nudge the grid and set the first beat. |
 | **Tags** | Add as many as you like, to one track or to many at once. Right-click a tag to rename or remove it everywhere. |
 | **Filters** | Combine energy, tags and search. Require all the selected tags or any of them. Accents are ignored in the search. |
 | **External changes** | Move or rename a rated track outside the app and Kura recognizes it by its content, keeping your notes. |
@@ -78,6 +79,10 @@ Unzip `dist/kura-*-x64.zip` and run `Kura.exe`. To create a `setup.exe` installe
 > - The app is not signed, so Windows may show a "Windows protected your PC" screen. Click **More info**, then **Run anyway**.
 > - The Windows build has not been tested on a real Windows machine yet.
 
+## About the analysis
+
+The analysis is Kura's own and runs on your computer. It assumes a steady tempo, as in most electronic music. **Check the results before you rely on them**: the first beat of the bar can be off, and key detection is the least reliable part. Tracks longer than 20 minutes are not analyzed. Results are stored in `library.json`, and your audio files are not changed.
+
 ## Supported formats
 
 | Format | Playback |
@@ -106,7 +111,7 @@ Tracks longer than 40 minutes in formats other than MP3, WAV and AIFF play witho
 
 ## Where your data lives
 
-Energy and tags are stored in a single `library.json` file, apart from your music:
+Energy, tags, BPM, beatgrid and key are stored in a single `library.json` file, apart from your music:
 
 | System | Folder |
 |---|---|
@@ -120,7 +125,7 @@ The folder uses the app's first name. **Back up `library.json`** if your ratings
 ```bash
 npm start       # build the interface and open the app
 npm run build   # type check and build the interface
-npm test        # tests for folders, annotations and audio
+npm test        # tests for folders, annotations, audio and analysis
 ```
 
 | Path | What it is |

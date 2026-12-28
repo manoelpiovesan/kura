@@ -3,6 +3,7 @@ import { ArrowDownIcon, ArrowUpIcon, PauseIcon, PlayIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { analyzeTracks } from "@/lib/analyzer"
 import type { SortKey } from "@/lib/api"
 import { time } from "@/lib/format"
 import { play, togglePlay, usePlayer } from "@/lib/player"
@@ -13,7 +14,7 @@ import { Tags } from "./Tags"
 const ROW = 50
 const OVERSCAN = 4
 
-const COLUMNS: [SortKey, string][] = [["title", "Título"], ["energy", "Energia"], ["tags", "Tags"], ["folder", "Pasta"], ["ext", "Tipo"], ["duration", "Tempo"]]
+const COLUMNS: [SortKey, string][] = [["title", "Título"], ["energy", "Energia"], ["tags", "Tags"], ["bpm", "BPM"], ["key", "Tom"], ["folder", "Pasta"], ["ext", "Tipo"], ["duration", "Tempo"]]
 
 function Columns() {
   const sort = useStore((s) => s.sort)
@@ -53,6 +54,8 @@ const Row = memo(function Row({ track, top, selected, state }: { track: Item; to
       </div>
       <EnergyControl level={track.energy} onChange={(v) => void setEnergy([track.id], v)} />
       <Tags track={track} />
+      <div className="text-xs tabular-nums">{track.bpm ? Math.round(track.bpm * 10) / 10 : ""}</div>
+      <div className="text-xs text-muted-foreground">{track.key}</div>
       <div className="truncate text-xs text-muted-foreground" title={track.folder}>{track.folder ? folderName(track.folder) : "—"}</div>
       <div className="text-[11px] text-muted-foreground">{track.ext.toUpperCase()}</div>
       <div className="text-right text-xs text-muted-foreground tabular-nums">{track.duration ? time(track.duration) : ""}</div>
@@ -182,6 +185,7 @@ export function TrackList() {
           <ContextMenuItem onClick={() => focus !== null && play(focus)}>Tocar<ContextMenuShortcut>Enter</ContextMenuShortcut></ContextMenuItem>
           <ContextMenuItem onClick={() => openPicker("tags")}>Tags…<ContextMenuShortcut>T</ContextMenuShortcut></ContextMenuItem>
           <ContextMenuItem onClick={() => openPicker("folder")}>Mover para…<ContextMenuShortcut>M</ContextMenuShortcut></ContextMenuItem>
+          <ContextMenuItem onClick={() => analyzeTracks(chosen.map((t) => t.id))}>Analisar BPM, grade e tom</ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => focus !== null && void reveal({ track: focus })}>Mostrar no gerenciador de arquivos</ContextMenuItem>
         </ContextMenuContent>

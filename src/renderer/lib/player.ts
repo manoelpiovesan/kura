@@ -1,6 +1,7 @@
 import { create } from "zustand"
 import { toast } from "sonner"
 
+import { analyzeTracks, canAnalyze } from "./analyzer"
 import { call } from "./api"
 import { clearFilters, LOOSE, pick, selectList, selectPicked, set, useStore } from "./store"
 import { decodePeaks } from "./waveform"
@@ -30,6 +31,7 @@ function load(id: number) {
   audio.play().catch(() => {}) // falhas chegam pelo evento "error"
   navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist })
   void loadPeaks(id)
+  if (!t.analyzed && canAnalyze(id)) analyzeTracks([id])
 }
 
 async function loadPeaks(id: number) {

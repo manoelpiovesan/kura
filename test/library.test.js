@@ -149,6 +149,17 @@ test('tags: sem duplicatas, renomear e remover em todas', () => {
   assert.deepEqual(store.annotations, {});
 });
 
+test('BPM, grade e tom ficam guardados mesmo sem energia ou tags e acompanham a música', async () => {
+  const { id } = get('solta.mp3');
+  lib.setAnalysis(id, { bpm: 128, first: 0.25, key: 'Am' });
+  lib.setEnergy([id], 3);
+  lib.setEnergy([id], 0);
+  await lib.moveTracks([id], 'House');
+  assert.equal(note('House/solta.mp3').bpm, 128);
+  assert.equal(note('House/solta.mp3').key, 'Am');
+  assert.throws(() => lib.setAnalysis(id, { bpm: 5000, first: 0, key: '' }), /entre 30 e 300/);
+});
+
 test('nomes de pasta inválidos são recusados', () => {
   for (const bad of ['', '  ', 'a/b', 'a\\b', '..', '.x', 'x.', 'CON', 'a:b']) assert.throws(() => validateFolderName(bad), undefined, bad);
   assert.equal(validateFolderName('Músicas 2026 (ao vivo)'), 'Músicas 2026 (ao vivo)');

@@ -79,6 +79,8 @@ export function validateFolderName(raw) {
   return name;
 }
 
+const isEmpty = (a) => !a.energy && !a.tags.length && !a.grid;
+
 export function cleanTags(tags) {
   const seen = new Map();
   for (const t of tags) {
@@ -142,6 +144,7 @@ export class Library {
       id: t.id, path: t.path, folder: t.folder, file: t.file, ext: t.ext,
       size: t.size, mtime: t.mtime, added: t.added,
       energy: a?.energy ?? 0, tags: a?.tags ?? [],
+      bpm: a?.grid?.bpm ?? 0, first: a?.grid?.first ?? 0, key: a?.grid?.key ?? '', analyzed: Boolean(a?.grid),
     };
   }
 
@@ -278,7 +281,7 @@ export class Library {
       const abs = this.abs(t.path);
       const a = { energy: 0, tags: [], ...this.store.annotations[abs] };
       fn(a);
-      if (a.energy || a.tags.length) {
+      if (!isEmpty(a)) {
         this.store.annotations[abs] = a;
         if (!a.fp) this.#exclusive(() => this.#stamp(this.abs(t.path), t));
       } else {
@@ -302,13 +305,21 @@ export class Library {
     });
   }
 
+  /** Guarda BPM, primeiro tempo do compasso (segundos) e tom. */
+  setAnalysis(id, { bpm, first, key }) {
+    if (!(bpm === 0 || (bpm >= 30 && bpm <= 300)) || !Number.isFinite(first) || first < 0 || typeof key !== 'string') {
+      throw new UserError('Análise inválida. O BPM deve ficar entre 30 e 300.');
+    }
+    return this.annotate([id], (a) => { a.grid = { bpm, first, key: key.slice(0, 4) }; });
+  }
+
   /** Renomeia uma tag em toda a coleção; `to` vazio remove a tag. */
   renameTag(from, to) {
     const key = from.toLocaleLowerCase();
     for (const [abs, a] of Object.entries(this.store.annotations)) {
       if (!a.tags.some((t) => t.toLocaleLowerCase() === key)) continue;
       a.tags = cleanTags(a.tags.flatMap((t) => (t.toLocaleLowerCase() === key ? (to ? [to] : []) : [t])));
-      if (!a.energy && !a.tags.length) delete this.store.annotations[abs];
+      if (isEmpty(a)) delete this.store.annotations[abs];
     }
     this.store.save();
   }

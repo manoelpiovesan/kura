@@ -6,6 +6,7 @@ import { Slider } from "@/components/ui/slider"
 import { time } from "@/lib/format"
 import { audio, setVolume, showCurrent, skip, togglePlay, usePlayer } from "@/lib/player"
 import { folderName, setEnergy, useStore } from "@/lib/store"
+import { BeatGrid } from "./BeatGrid"
 import { Waveform } from "@/lib/waveform"
 import { EnergyControl } from "./Energy"
 import { Tags } from "./Tags"
@@ -78,6 +79,7 @@ function Seekbar({ duration }: { duration: number }) {
 
 export function Player() {
   const { id, playing, volume } = usePlayer()
+  const [showGrid, setShowGrid] = useState(false)
   const track = useStore((s) => (id === null ? undefined : s.tracks.get(id)))
   const VolumeIcon = volume ? Volume2Icon : VolumeXIcon
   const where = track && [track.artist, folderName(track.folder)].filter(Boolean).join(" · ")
@@ -104,6 +106,11 @@ export function Player() {
           <Button variant="ghost" size="icon" aria-label="Próxima" title="Próxima" onClick={() => skip(1)}><SkipForwardIcon className="fill-current" /></Button>
         </div>
         <div className="flex min-w-0 items-center justify-end gap-4">
+          {track && (
+            <Button variant={showGrid ? "secondary" : "ghost"} size="sm" aria-pressed={showGrid} title="Conferir BPM e grade" className="shrink-0 tabular-nums" onClick={() => setShowGrid(!showGrid)}>
+              {track.bpm ? `${Math.round(track.bpm * 10) / 10} BPM` : "Grade"}{track.key && ` · ${track.key}`}
+            </Button>
+          )}
           {track && <Tags track={track} focusable />}
           {track && <EnergyControl level={track.energy} onChange={(v) => void setEnergy([track.id], v)} focusable />}
           <div className="flex shrink-0 items-center gap-2 text-muted-foreground">
@@ -117,6 +124,7 @@ export function Player() {
           </div>
         </div>
       </div>
+      {showGrid && track && <BeatGrid key={track.id} track={track} />}
       <Seekbar duration={track?.duration ?? 0} />
     </section>
   )
