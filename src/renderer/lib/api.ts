@@ -15,6 +15,8 @@ type Api = {
   setPreference(key: "volume" | "sort" | "keyNotation", value: number | Sort | KeyNotation): void
   setEnergy(ids: number[], energy: number): Track[]
   setAnalysis(id: number, grid: { bpm: number; first: number; key: string }): Track[]
+  download(url: string): { added: string[]; skipped: string[] }
+  cancelDownload(): void
   editTags(ids: number[], change: { add?: string[]; remove?: string[] }): Track[]
   renameTag(from: string, to: string): void
   createFolder(parent: string, name: string): string
@@ -35,6 +37,7 @@ declare global {
       on(channel: "library", fn: (s: Snapshot) => void): void
       on(channel: "meta", fn: (items: (Meta & { id: number })[]) => void): void
       on(channel: "error", fn: (text: string) => void): void
+      on(channel: "download", fn: (percent: number) => void): void
     }
   }
 }

@@ -39,6 +39,7 @@ A folder of downloads gets messy fast. File managers cannot tell you which track
 |---|---|
 | **Folders** | Browse, create, rename and move folders from the sidebar. Drag tracks or whole folders. Every change happens on disk and can be undone with `Ctrl+Z`. |
 | **Waveform player** | Click anywhere on the waveform to jump there. A track keeps playing while you move it. |
+| **Download** | Paste a YouTube or SoundCloud link to save it as MP3 in the root folder. See [Downloading](#downloading). |
 | **Energy** | Rate each track from 1 to 5. |
 | **BPM, beatgrid and key** | Estimated when you play a track, for a whole list, or for a folder from its right-click menu, with a progress bar at the bottom. Keys are shown in Camelot notation (`6A`) or by scale name (`G minor`); click the column title to switch. A zoomed view lets you fix the BPM, nudge the grid and set the first beat. |
 | **Tags** | Add as many as you like, to one track or to many at once. Right-click a tag to rename or remove it everywhere. |
@@ -83,6 +84,23 @@ Unzip `dist/kura-*-x64.zip` and run `Kura.exe`. To create a `setup.exe` installe
 ## About the analysis
 
 The analysis runs on your computer. Tempo and beatgrid are estimated by Kura's own code, and the key by [Essentia](https://github.com/MTG/essentia.js). It assumes a steady tempo, as in most electronic music. **Check the results before you rely on them**: the first beat of the bar can be off, and key detection is the least reliable part. Tracks longer than 20 minutes are not analyzed. Results are stored in `library.json`, and your audio files are not changed.
+
+## Downloading
+
+The download button uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [ffmpeg](https://ffmpeg.org), which you install yourself:
+
+```bash
+# Linux
+sudo apt install ffmpeg pipx
+pipx install "yt-dlp[default]"
+
+# Windows
+winget install yt-dlp.yt-dlp
+```
+
+The `[default]` extra is needed for YouTube. Keep yt-dlp up to date (`pipx upgrade yt-dlp`), since sites change often.
+
+Kura takes the best audio available and saves it as a 320 kbps MP3. An MP3 source is kept as it is. Other sources are re-encoded, which does not improve their quality. Existing files are never overwritten. Download only what you have the right to.
 
 ## Supported formats
 
