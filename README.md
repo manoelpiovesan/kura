@@ -131,6 +131,12 @@ npm test        # tests for folders, annotations and audio
 | `test/` | Tests, run with `node --test`. |
 | `docs/` | Images used by this README. |
 
+## Releases
+
+1. Open a pull request from a feature branch into `development`. GitHub Actions runs the tests and builds the Linux (`.deb`) and Windows (installer and `.zip`) packages, attached to the workflow run.
+2. Bump `version` in `package.json` (`npm version <new> --no-git-tag-version`).
+3. Merge `development` into `main`. The release workflow builds again, creates the `v<version>` tag and a GitHub release, and attaches the packages. If that tag already exists, nothing is released.
+
 ## Contributing
 
 Bug reports and ideas are welcome in [Issues](https://github.com/manoelpiovesan/kura/issues). Each feature is developed in its own branch, with commit messages in English.
