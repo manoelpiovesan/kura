@@ -69,7 +69,8 @@
       "synopsis": "Organizador de músicas",
       "maintainer": "Manoel <manoel@localhost>",
       "executableName": "kura",
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "icon": "build/icons"
     },
     "win": {
       "target": [
