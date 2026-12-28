@@ -1,7 +1,7 @@
 {
   "name": "kura",
   "productName": "Kura",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Organizador de músicas baixadas: pastas, energia, tags e waveform.",
   "author": "Manoel",
   "license": "AGPL-3.0-only",
@@ -69,7 +69,8 @@
       "synopsis": "Organizador de músicas",
       "maintainer": "Manoel <manoel@localhost>",
       "executableName": "kura",
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "icon": "build/icons"
     },
     "win": {
       "target": [

@@ -9,6 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { analyzeTracks, canAnalyze, useAnalyzer } from "@/lib/analyzer"
 import { longTime, number, plural } from "@/lib/format"
 import { clearFilters, folderName, isFiltered, removeTag, renameTag, selectList, selectPicked, selectTags, set, toggled, useStore } from "@/lib/store"
+import { DownloadButton } from "./Download"
 import { EnergyBars } from "./Energy"
 
 /** Analisa o que ainda falta na lista visível. O andamento aparece no rodapé. */
@@ -42,6 +43,7 @@ export function Header() {
         </p>
       </div>
       <Analyze />
+      <DownloadButton />
       <InputGroup className="window-no-drag w-56 border-transparent bg-muted">
         <InputGroupAddon><SearchIcon /></InputGroupAddon>
         <InputGroupInput
