@@ -12,13 +12,32 @@ export type SortKey = "title" | "energy" | "tags" | "folder" | "ext" | "duration
 export type Snapshot = { root: string; missing: boolean; folders: string[]; tracks: Track[] }
 export type MoveResult = { moved: number; failed: { file: string; reason: string }[] }
 
+export type Grid = { bpm: number; first: number; key: string }
+export type Waves = Record<"preview" | "tiny" | "detail" | "colorPreview" | "colorDetail", Uint8Array>
+export type Drive = { root: string; name: string; type: string; readable: boolean; size: number; free: number }
+export type Plan = {
+  total: number; bytes: number; removed: number; fits: boolean
+  /** Músicas a copiar ou a analisar de novo. */
+  work: { id: number; lead: number; grid: boolean; waves: boolean }[]
+  /** Formatos que nenhum CDJ toca, e os que só tocam nos modelos recentes. */
+  skipped: { file: string; reason: string }[]; recent: string[]
+}
+
 type Api = {
   init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation }
   setPreference(key: "volume" | "sort" | "keyNotation", value: number | Sort | KeyNotation): void
   setEnergy(ids: number[], energy: number): Track[]
-  setAnalysis(id: number, grid: { bpm: number; first: number; key: string }): Track[]
+  setAnalysis(id: number, grid: Grid): Track[]
   download(url: string): { added: string[]; skipped: string[] }
   cancelDownload(): void
+  listDrives(): Drive[]
+  driveContent(root: string): { folders: string[]; extras: boolean }
+  planExport(root: string, folders: string[], extras: boolean): Plan
+  startExport(root: string, folders: string[], extras: boolean): Plan
+  exportTrack(id: number, waves: Waves | null): boolean
+  finishExport(): number
+  stopExport(): void
+  abortExport(): void
   soundcloudUser(): string
   soundcloudLikes(user: string, next?: string): { tracks: Like[]; next: string | null }
   editTrack(id: number, change: { title: string; artist: string; name: string }): void
@@ -43,6 +62,7 @@ declare global {
       on(channel: "meta", fn: (items: (Meta & { id: number })[]) => void): void
       on(channel: "error", fn: (text: string) => void): void
       on(channel: "download", fn: (percent: number) => void): void
+      on(channel: "export", fn: (bytes: number) => void): void
     }
   }
 }

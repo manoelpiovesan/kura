@@ -3,6 +3,7 @@ import { useEffect } from "react"
 import { Toaster } from "@/components/ui/sonner"
 import { AnalysisProgress } from "./components/AnalysisProgress"
 import { DownloadDialog } from "./components/Download"
+import { ExportDialog, ExportProgress } from "./components/Export"
 import { EditTrack } from "./components/EditTrack"
 import { Filters, Header } from "./components/Header"
 import { PickerPopover, SheetDialog } from "./components/Overlays"
@@ -85,9 +86,11 @@ export function App() {
       </main>
       <Player />
       <AnalysisProgress />
+      <ExportProgress />
       <PickerPopover />
       <SheetDialog />
       <DownloadDialog />
+      <ExportDialog />
       <EditTrack />
       <Toaster position="bottom-center" offset={164} />
     </div>

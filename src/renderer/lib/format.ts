@@ -12,6 +12,9 @@ export const longTime = (seconds: number) =>
 export const number = (n: number) => n.toLocaleString("pt-BR")
 export const plural = (n: number, one: string, many: string) => `${number(n)} ${n === 1 ? one : many}`
 
+export const bytes = (n: number) =>
+  n >= 1e9 ? `${(n / 1e9).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} GB` : `${number(Math.ceil(n / 1e6))} MB`
+
 /** Para buscar sem diferenciar acentos nem maiúsculas. */
 export const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 
