@@ -198,6 +198,10 @@ const methods = {
     }
     return page;
   },
+  async editTrack(id, change) {
+    await library.editTrack(id, change);
+    publish();
+  },
   setEnergy: (ids, energy) => library.setEnergy(ids, energy),
   setAnalysis: (id, grid) => library.setAnalysis(id, grid),
   editTags: (ids, change) => library.editTags(ids, change),

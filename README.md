@@ -40,6 +40,8 @@ A folder of downloads gets messy fast. File managers cannot tell you which track
 | **Folders** | Browse, create, rename and move folders from the sidebar. Drag tracks or whole folders. Every change happens on disk and can be undone with `Ctrl+Z`. |
 | **Waveform player** | Click anywhere on the waveform to jump there. A track keeps playing while you move it. |
 | **Download** | Paste a YouTube or SoundCloud link to save it as MP3 in the root folder. Or browse the public likes of a SoundCloud user and download from the list. See [Downloading](#downloading). |
+| **Artwork** | The list and the player show the cover embedded in each file. |
+| **Edit** | Fix a track's title, artist and file name, and remove "free download" notices in one click. Title and artist are stored by Kura; the audio is not modified. |
 | **Energy** | Rate each track from 1 to 5. |
 | **BPM, beatgrid and key** | Estimated when you play a track, for a whole list, or for a folder from its right-click menu, with a progress bar at the bottom. Keys are shown in Camelot notation (`6A`) or by scale name (`G minor`); click the column title to switch. A zoomed view lets you fix the BPM, nudge the grid and set the first beat. |
 | **Tags** | Add as many as you like, to one track or to many at once. Right-click a tag to rename or remove it everywhere. |

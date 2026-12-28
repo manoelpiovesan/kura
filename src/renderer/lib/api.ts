@@ -2,6 +2,7 @@ export type Track = {
   id: number; path: string; folder: string; file: string; ext: string
   size: number; mtime: number; added: number; energy: number; tags: string[]
   bpm: number; first: number; key: string; analyzed: boolean
+  customTitle: string; customArtist: string
 }
 export type Meta = { title: string; artist: string; album: string; duration: number }
 export type Sort = { key: SortKey; dir: 1 | -1 }
@@ -20,6 +21,7 @@ type Api = {
   cancelDownload(): void
   soundcloudUser(): string
   soundcloudLikes(user: string, next?: string): { tracks: Like[]; next: string | null }
+  editTrack(id: number, change: { title: string; artist: string; name: string }): void
   editTags(ids: number[], change: { add?: string[]; remove?: string[] }): Track[]
   renameTag(from: string, to: string): void
   createFolder(parent: string, name: string): string
