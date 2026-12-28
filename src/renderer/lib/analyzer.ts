@@ -1,12 +1,12 @@
 import { create } from "zustand"
 import { toast } from "sonner"
 
-import { call } from "./api"
+import type { Job } from "./analysis.worker"
+import { call, type Grid, type Waves } from "./api"
 import { decodeMono } from "./audio-data"
 import { plural } from "./format"
 import { patch, useStore } from "./store"
 
-type Result = { bpm: number; first: number; key: string }
 
 // Sets muito longos não têm um andamento só e gastariam memória demais.
 const MAX_SECONDS = 20 * 60
@@ -14,21 +14,28 @@ const MAX_SECONDS = 20 * 60
 /** Fila de análise, uma música por vez para não pesar no computador. */
 export const useAnalyzer = create<{ queue: number[]; done: number; failed: number }>(() => ({ queue: [], done: 0, failed: 0 }))
 
-let worker: Worker | null = null
 let running = false
 
-function run(samples: Float32Array) {
-  worker ??= new Worker(new URL("./analysis.worker.ts", import.meta.url), { type: "module" })
-  return new Promise<Result>((resolve, reject) => {
-    worker!.onmessage = (e: MessageEvent<Result>) => resolve(e.data)
-    worker!.onerror = (e) => {
-      worker?.terminate()
-      worker = null
+/** Thread própria de análise; recebe um trabalho por vez. */
+export function createAnalyst() {
+  let worker: Worker | null = null
+  const stop = () => {
+    worker?.terminate()
+    worker = null
+  }
+  const run = (job: Job) => new Promise<{ grid: Grid | null; waves: Waves | null }>((resolve, reject) => {
+    worker ??= new Worker(new URL("./analysis.worker.ts", import.meta.url), { type: "module" })
+    worker.onmessage = (e) => resolve(e.data)
+    worker.onerror = (e) => {
+      stop()
       reject(new Error(e.message))
     }
-    worker!.postMessage(samples, [samples.buffer])
+    worker.postMessage(job, [job.samples.buffer])
   })
+  return { run, stop }
 }
+
+const analyst = createAnalyst()
 
 export const canAnalyze = (id: number) => (useStore.getState().tracks.get(id)?.duration ?? 0) <= MAX_SECONDS
 
@@ -58,9 +65,9 @@ async function work() {
     let ok = false
     try {
       if (useStore.getState().tracks.has(id)) {
-        const result = await run(await decodeMono(id))
+        const { grid } = await analyst.run({ samples: await decodeMono(id), grid: true })
         // Cancelado no meio do caminho: descarta.
-        if (useAnalyzer.getState().queue[0] === id) patch(await call("setAnalysis", id, result))
+        if (useAnalyzer.getState().queue[0] === id) patch(await call("setAnalysis", id, grid!))
         ok = true
       }
     } catch {

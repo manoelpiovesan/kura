@@ -40,6 +40,7 @@ A folder of downloads gets messy fast. File managers cannot tell you which track
 | **Folders** | Browse, create, rename and move folders from the sidebar. Drag tracks or whole folders. Every change happens on disk and can be undone with `Ctrl+Z`. |
 | **Waveform player** | Click anywhere on the waveform to jump there. A track keeps playing while you move it. |
 | **Download** | Paste a YouTube or SoundCloud link to save it as MP3 in the root folder. Or browse the public likes of a SoundCloud user and download from the list. See [Downloading](#downloading). |
+| **USB export for CDJs** | Export folders to a USB drive that CDJs read like a rekordbox one, with playlists, BPM, key, beatgrid, waveform and artwork. See [Exporting to a USB drive](#exporting-to-a-usb-drive). |
 | **Artwork** | The list and the player show the cover embedded in each file. |
 | **Edit** | Fix a track's title, artist and file name, and remove "free download" notices in one click. Title and artist are stored by Kura; the audio is not modified. |
 | **Energy** | Rate each track from 1 to 5. |
@@ -106,6 +107,27 @@ The **SoundCloud likes** tab lists a user's public likes with artwork and durati
 
 Kura takes the best audio available and saves it as a 320 kbps MP3. An MP3 source is kept as it is. Other sources are re-encoded, which does not improve their quality. Existing files are never overwritten. Download only what you have the right to.
 
+## Exporting to a USB drive
+
+Click **Exportar**, or right-click a folder, then choose the drive and the folders. rekordbox is not needed.
+
+| In Kura | On the CDJ |
+|---|---|
+| Folders | Folders and playlists |
+| Energy | Star rating, plus one playlist per level |
+| Tags | Comment, plus one playlist per tag |
+| BPM, beatgrid and key | The same, using the key notation selected in the list |
+
+- **The drive must be FAT32.** Kura never formats it.
+- **The drive mirrors the selected folders.** Exporting again only copies what changed, and removes tracks that left the selection. Other files on the drive are not touched.
+- **A drive with a library made by rekordbox is refused**, so nothing is lost. Use a separate drive.
+- Cue points saved on the drive by the CDJ are kept, but the play history is not.
+- Audio is copied as is. The one exception is WAV files with an "extensible" header, which older CDJs reject: two header bytes are changed in the copy.
+- MP3, AAC, WAV and AIFF up to 48 kHz work on most players. FLAC, ALAC and higher sample rates need a CDJ-2000NXS2 or newer. OGG, Opus, WMA and 32-bit files are left out.
+
+> [!WARNING]
+> The files were checked against real rekordbox exports and with an independent parser, but **not yet on a real CDJ**. Test your drive on the player before a gig. The CDJ-3000 may lack some of its newer waveform styles.
+
 ## Supported formats
 
 | Format | Playback |
@@ -148,12 +170,12 @@ The folder uses the app's first name. **Back up `library.json`** if your ratings
 ```bash
 npm start       # build the interface and open the app
 npm run build   # type check and build the interface
-npm test        # tests for folders, annotations, audio and analysis
+npm test        # tests for folders, annotations, audio, analysis and USB export
 ```
 
 | Path | What it is |
 |---|---|
-| `src/main/` | The Electron main process. `library.js` holds the folder and annotation rules. |
+| `src/main/` | The Electron main process. `library.js` holds the folder and annotation rules, `export.js` and `rekordbox/` the USB export. |
 | `src/renderer/` | The interface, built with React, Tailwind CSS and [shadcn/ui](https://ui.shadcn.com). |
 | `src/preload.cjs` | The bridge between the two. |
 | `test/` | Tests, run with `node --test`. |
@@ -172,6 +194,8 @@ Bug reports and ideas are welcome in [Issues](https://github.com/manoelpiovesan/
 ## License
 
 Kura is free software under the [GNU Affero General Public License v3.0](LICENSE). You can use, study, change and share it. If you distribute a modified version, or let others use it over a network, you must publish your source code under the same license.
+
+The USB export is adapted from [DJSync](https://github.com/Pikkol0/djsync) by Pikkol0 (GPL-3.0). See [NOTICE.md](NOTICE.md) for all credits.
 
 Key detection uses [essentia.js](https://github.com/MTG/essentia.js) by the Music Technology Group (Universitat Pompeu Fabra), also under AGPL-3.0.
 

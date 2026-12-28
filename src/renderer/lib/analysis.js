@@ -9,7 +9,7 @@ const MIN_BPM = 70;
 const MAX_BPM = 180;
 
 /** FFT radix-2 no lugar. */
-function fft(re, im) {
+export function fft(re, im) {
   const n = re.length;
   for (let i = 1, j = 0; i < n; i++) {
     let bit = n >> 1;
