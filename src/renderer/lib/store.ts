@@ -24,6 +24,8 @@ type State = {
   keyNotation: KeyNotation
   picked: Set<number>; anchor: number | null; focus: number | null
   picker: Picker | null; sheet: Sheet | null
+  /** Música aberta no modal de edição. */
+  editing: number | null
 }
 
 export const useStore = create<State>(() => ({
@@ -34,7 +36,7 @@ export const useStore = create<State>(() => ({
   sort: { key: "title", dir: 1 },
   keyNotation: "camelot",
   picked: new Set(), anchor: null, focus: null,
-  picker: null, sheet: null,
+  picker: null, sheet: null, editing: null,
 }))
 
 const get = useStore.getState
@@ -120,8 +122,8 @@ export const folderName = (path: string) =>
 // ---- Entrada de dados ----
 
 function item(t: Track, meta?: Meta): Item {
-  const title = meta?.title || t.file.slice(0, -(t.ext.length + 1))
-  const artist = meta?.artist ?? ""
+  const title = t.customTitle || meta?.title || t.file.slice(0, -(t.ext.length + 1))
+  const artist = t.customArtist || (meta?.artist ?? "")
   return { ...t, title, artist, duration: meta?.duration ?? 0, search: fold([title, artist, meta?.album ?? "", t.path, ...t.tags].join(" ")) }
 }
 
@@ -186,7 +188,7 @@ export const undo = attempt(async () => {
   const r = await call("undo")
   if (!r) toast("Nada para desfazer")
   else if (r.failed.length) toast.error(`${r.failed[0].file}: ${r.failed[0].reason}`)
-  else toast("Movimentação desfeita")
+  else toast("Desfeito")
 })
 const undoAction = { duration: 8000, action: { label: "Desfazer", onClick: () => void undo() } }
 

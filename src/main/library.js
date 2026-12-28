@@ -79,7 +79,7 @@ export function validateFolderName(raw) {
   return name;
 }
 
-const isEmpty = (a) => !a.energy && !a.tags.length && !a.grid;
+const isEmpty = (a) => !a.energy && !a.tags.length && !a.grid && !a.title && !a.artist;
 
 export function cleanTags(tags) {
   const seen = new Map();
@@ -144,6 +144,7 @@ export class Library {
       id: t.id, path: t.path, folder: t.folder, file: t.file, ext: t.ext,
       size: t.size, mtime: t.mtime, added: t.added,
       energy: a?.energy ?? 0, tags: a?.tags ?? [],
+      customTitle: a?.title ?? '', customArtist: a?.artist ?? '',
       bpm: a?.grid?.bpm ?? 0, first: a?.grid?.first ?? 0, key: a?.grid?.key ?? '', analyzed: Boolean(a?.grid),
     };
   }
@@ -313,6 +314,48 @@ export class Library {
     return this.annotate([id], (a) => { a.grid = { bpm, first, key: key.slice(0, 4) }; });
   }
 
+  /**
+   * Título e artista ficam só nas anotações; `name` (sem extensão) renomeia o arquivo.
+   * O conteúdo do arquivo nunca é alterado.
+   */
+  editTrack(id, { title, artist, name }) {
+    return this.#exclusive(async () => {
+      const t = this.track(id);
+      const old = t.file.slice(0, -(t.ext.length + 1));
+      if (name !== undefined && name.trim() !== old) {
+        await this.#renameFile(t, name);
+        this.undoStack.push({ type: 'rename', id, name: old });
+      }
+      const text = (v) => String(v).trim().replace(/\s+/g, ' ').slice(0, 300);
+      this.annotate([id], (a) => {
+        if (title !== undefined) a.title = text(title) || undefined;
+        if (artist !== undefined) a.artist = text(artist) || undefined;
+      });
+    });
+  }
+
+  async #renameFile(t, rawName) {
+    const file = `${validateFolderName(rawName)}${path.extname(t.file)}`;
+    const rel = t.folder ? `${t.folder}/${file}` : file;
+    const from = this.abs(t.path);
+    const to = this.abs(rel);
+    try {
+      // Mudar só maiúsculas/minúsculas no Windows aponta para o mesmo arquivo.
+      if (file.toLowerCase() === t.file.toLowerCase() && process.platform === 'win32') await fs.rename(from, to);
+      else await moveFile(from, to);
+    } catch (err) {
+      throw new UserError(describe(err));
+    }
+    this.byPath.delete(t.path);
+    this.byPath.set(rel, this.#place(t, rel));
+    const a = this.store.annotations[from];
+    if (a) {
+      delete this.store.annotations[from];
+      this.store.annotations[to] = a;
+      this.store.save();
+    }
+  }
+
   /** Renomeia uma tag em toda a coleção; `to` vazio remove a tag. */
   renameTag(from, to) {
     const key = from.toLocaleLowerCase();
@@ -424,6 +467,10 @@ export class Library {
     return this.#exclusive(async () => {
       const last = this.undoStack.pop();
       if (!last) return null;
+      if (last.type === 'rename') {
+        await this.#renameFile(this.track(last.id), last.name);
+        return { moved: 1, failed: [] };
+      }
       if (last.type === 'folder') {
         await this.#relocate(last.from, last.to);
         return { moved: 1, failed: [] };

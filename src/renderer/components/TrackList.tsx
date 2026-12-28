@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, PauseIcon, PlayIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, MusicIcon, PauseIcon, PlayIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from "@/components/ui/context-menu"
@@ -49,6 +49,26 @@ function Columns() {
   )
 }
 
+// Músicas sem capa (e a versão do arquivo), para não pedir de novo a cada rolagem.
+const coverless = new Set<string>()
+
+/** Capa embutida no arquivo; o ícone fica no lugar quando não há. */
+function Thumb({ track }: { track: Item }) {
+  const version = `${track.id}:${track.mtime}`
+  const [failed, setFailed] = useState("")
+  return (
+    <div className="relative grid size-[34px] shrink-0 place-items-center overflow-hidden rounded-[5px] bg-muted text-muted-foreground">
+      <MusicIcon className="size-3.5" />
+      {failed !== version && !coverless.has(version) && (
+        <img
+          src={`/cover/${track.id}?v=${track.mtime}`} alt="" loading="lazy" draggable={false} className="absolute inset-0 size-full object-cover"
+          onError={() => { coverless.add(version); setFailed(version) }}
+        />
+      )}
+    </div>
+  )
+}
+
 const Row = memo(function Row({ track, top, selected, state }: { track: Item; top: number; selected: boolean; state: "playing" | "paused" | null }) {
   const notation = useStore((s) => s.keyNotation)
   const Cue = state === "playing" ? PauseIcon : PlayIcon
@@ -64,9 +84,12 @@ const Row = memo(function Row({ track, top, selected, state }: { track: Item; to
       >
         <Cue className="size-3.5 fill-current" />
       </button>
-      <div className="min-w-0">
-        <div className={cn("truncate font-medium", state && "text-primary")} title={track.file}>{track.title}</div>
-        {track.artist && <div className="truncate text-xs text-muted-foreground">{track.artist}</div>}
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Thumb track={track} />
+        <div className="min-w-0">
+          <div className={cn("truncate font-medium", state && "text-primary")} title={track.file}>{track.title}</div>
+          {track.artist && <div className="truncate text-xs text-muted-foreground">{track.artist}</div>}
+        </div>
       </div>
       <EnergyControl level={track.energy} onChange={(v) => void setEnergy([track.id], v)} />
       <Tags track={track} />
@@ -199,6 +222,7 @@ export function TrackList() {
           </div>
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => focus !== null && play(focus)}>Tocar<ContextMenuShortcut>Enter</ContextMenuShortcut></ContextMenuItem>
+          <ContextMenuItem disabled={chosen.length !== 1} onClick={() => set({ editing: chosen[0].id })}>Editar dados…</ContextMenuItem>
           <ContextMenuItem onClick={() => openPicker("tags")}>Tags…<ContextMenuShortcut>T</ContextMenuShortcut></ContextMenuItem>
           <ContextMenuItem onClick={() => openPicker("folder")}>Mover para…<ContextMenuShortcut>M</ContextMenuShortcut></ContextMenuItem>
           <ContextMenuItem onClick={() => analyzeTracks(chosen.map((t) => t.id))}>Analisar BPM, grade e tom</ContextMenuItem>

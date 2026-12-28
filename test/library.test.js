@@ -160,6 +160,26 @@ test('BPM, grade e tom ficam guardados mesmo sem energia ou tags e acompanham a 
   assert.throws(() => lib.setAnalysis(id, { bpm: 5000, first: 0, key: '' }), /entre 30 e 300/);
 });
 
+test('editar muda título e artista nas anotações e renomeia o arquivo sem tocar no conteúdo', async () => {
+  const { id, file } = get('solta.mp3');
+  const before = await fs.readFile(lib.abs('solta.mp3'));
+  await lib.editTrack(id, { title: 'Novo título', artist: 'Alguém', name: 'limpa' });
+  assert.deepEqual(await fs.readFile(lib.abs('limpa.mp3')), before);
+  assert.equal(note('limpa.mp3').customTitle, 'Novo título');
+  await assert.rejects(lib.editTrack(id, { name: 'a/b' }), /não pode ter/);
+  await lib.undo();
+  assert.equal(lib.track(id).file, file);
+  await lib.editTrack(id, { title: '', artist: '' });
+  assert.equal(lib.annotation(get('solta.mp3')), undefined);
+});
+
+test('editar não sobrescreve outro arquivo', async () => {
+  await fs.writeFile(lib.abs('outra.mp3'), 'x');
+  await lib.scan();
+  await assert.rejects(lib.editTrack(get('solta.mp3').id, { name: 'outra' }), /Já existe/);
+  assert.equal((await fs.readFile(lib.abs('outra.mp3'))).toString(), 'x');
+});
+
 test('nomes de pasta inválidos são recusados', () => {
   for (const bad of ['', '  ', 'a/b', 'a\\b', '..', '.x', 'x.', 'CON', 'a:b']) assert.throws(() => validateFolderName(bad), undefined, bad);
   assert.equal(validateFolderName('Músicas 2026 (ao vivo)'), 'Músicas 2026 (ao vivo)');
