@@ -5,6 +5,7 @@ export type Track = {
 }
 export type Meta = { title: string; artist: string; album: string; duration: number }
 export type Sort = { key: SortKey; dir: 1 | -1 }
+export type Like = { id: number; title: string; artist: string; duration: number; thumb: string; url: string; preview: boolean }
 export type KeyNotation = "camelot" | "name"
 export type SortKey = "title" | "energy" | "tags" | "folder" | "ext" | "duration" | "bpm" | "key"
 export type Snapshot = { root: string; missing: boolean; folders: string[]; tracks: Track[] }
@@ -17,6 +18,8 @@ type Api = {
   setAnalysis(id: number, grid: { bpm: number; first: number; key: string }): Track[]
   download(url: string): { added: string[]; skipped: string[] }
   cancelDownload(): void
+  soundcloudUser(): string
+  soundcloudLikes(user: string, next?: string): { tracks: Like[]; next: string | null }
   editTags(ids: number[], change: { add?: string[]; remove?: string[] }): Track[]
   renameTag(from: string, to: string): void
   createFolder(parent: string, name: string): string

@@ -39,7 +39,7 @@ A folder of downloads gets messy fast. File managers cannot tell you which track
 |---|---|
 | **Folders** | Browse, create, rename and move folders from the sidebar. Drag tracks or whole folders. Every change happens on disk and can be undone with `Ctrl+Z`. |
 | **Waveform player** | Click anywhere on the waveform to jump there. A track keeps playing while you move it. |
-| **Download** | Paste a YouTube or SoundCloud link to save it as MP3 in the root folder. See [Downloading](#downloading). |
+| **Download** | Paste a YouTube or SoundCloud link to save it as MP3 in the root folder. Or browse the public likes of a SoundCloud user and download from the list. See [Downloading](#downloading). |
 | **Energy** | Rate each track from 1 to 5. |
 | **BPM, beatgrid and key** | Estimated when you play a track, for a whole list, or for a folder from its right-click menu, with a progress bar at the bottom. Keys are shown in Camelot notation (`6A`) or by scale name (`G minor`); click the column title to switch. A zoomed view lets you fix the BPM, nudge the grid and set the first beat. |
 | **Tags** | Add as many as you like, to one track or to many at once. Right-click a tag to rename or remove it everywhere. |
@@ -99,6 +99,8 @@ winget install yt-dlp.yt-dlp
 ```
 
 The `[default]` extra is needed for YouTube. Keep yt-dlp up to date (`pipx upgrade yt-dlp`), since sites change often.
+
+The **SoundCloud likes** tab lists a user's public likes with artwork and duration. It reads them from the API that SoundCloud's own website uses, which is not an official one and may change without notice. Tracks that only offer a 30 second preview cannot be downloaded.
 
 Kura takes the best audio available and saves it as a 320 kbps MP3. An MP3 source is kept as it is. Other sources are re-encoded, which does not improve their quality. Existing files are never overwritten. Download only what you have the right to.
 
