@@ -40,6 +40,14 @@ export function analyzeTracks(ids: number[]) {
   void work()
 }
 
+/** Analisa em segundo plano o que falta na pasta e nas subpastas, sem refazer grades já corrigidas. */
+export function analyzeFolder(folder: string) {
+  const inside = [...useStore.getState().tracks.values()].filter((t) => t.folder === folder || t.folder.startsWith(`${folder}/`))
+  const missing = inside.filter((t) => !t.analyzed)
+  if (!missing.length) return void toast(inside.length ? "Todas as músicas desta pasta já foram analisadas" : "Esta pasta não tem músicas")
+  analyzeTracks(missing.map((t) => t.id))
+}
+
 export const cancelAnalysis = () => useAnalyzer.setState({ queue: [], done: 0, failed: 0 })
 
 async function work() {

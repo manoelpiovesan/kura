@@ -40,7 +40,7 @@ A folder of downloads gets messy fast. File managers cannot tell you which track
 | **Folders** | Browse, create, rename and move folders from the sidebar. Drag tracks or whole folders. Every change happens on disk and can be undone with `Ctrl+Z`. |
 | **Waveform player** | Click anywhere on the waveform to jump there. A track keeps playing while you move it. |
 | **Energy** | Rate each track from 1 to 5. |
-| **BPM, beatgrid and key** | Estimated when you play a track, or for a whole list at once. A zoomed view lets you fix the BPM, nudge the grid and set the first beat. |
+| **BPM, beatgrid and key** | Estimated when you play a track, for a whole list, or for a folder from its right-click menu, with a progress bar at the bottom. Keys are shown in Camelot notation with the scale name, such as `6A · G minor`. A zoomed view lets you fix the BPM, nudge the grid and set the first beat. |
 | **Tags** | Add as many as you like, to one track or to many at once. Right-click a tag to rename or remove it everywhere. |
 | **Filters** | Combine energy, tags and search. Require all the selected tags or any of them. Accents are ignored in the search. |
 | **External changes** | Move or rename a rated track outside the app and Kura recognizes it by its content, keeping your notes. |

@@ -5,6 +5,7 @@ import { cn } from "cn"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { analyzeTracks } from "@/lib/analyzer"
 import type { SortKey } from "@/lib/api"
+import { keyLabel } from "@/lib/camelot"
 import { time } from "@/lib/format"
 import { play, togglePlay, usePlayer } from "@/lib/player"
 import { ALL, endDrag, folderName, isFiltered, LOOSE, pick, reveal, selectList, selectPicked, set, setEnergy, sortBy, startDrag, useStore, type Item } from "@/lib/store"
@@ -55,7 +56,7 @@ const Row = memo(function Row({ track, top, selected, state }: { track: Item; to
       <EnergyControl level={track.energy} onChange={(v) => void setEnergy([track.id], v)} />
       <Tags track={track} />
       <div className="text-xs tabular-nums">{track.bpm ? Math.round(track.bpm * 10) / 10 : ""}</div>
-      <div className="text-xs text-muted-foreground">{track.key}</div>
+      <div className="truncate text-xs text-muted-foreground">{keyLabel(track.key)}</div>
       <div className="truncate text-xs text-muted-foreground" title={track.folder}>{track.folder ? folderName(track.folder) : "—"}</div>
       <div className="text-[11px] text-muted-foreground">{track.ext.toUpperCase()}</div>
       <div className="text-right text-xs text-muted-foreground tabular-nums">{track.duration ? time(track.duration) : ""}</div>

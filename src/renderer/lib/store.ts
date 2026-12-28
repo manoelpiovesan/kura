@@ -2,6 +2,7 @@ import { create } from "zustand"
 import { toast } from "sonner"
 
 import { call, type Meta, type MoveResult, type Snapshot, type Sort, type SortKey, type Track } from "./api"
+import { camelot } from "./camelot"
 import { compare, fold, parentOf, plural } from "./format"
 
 export const ALL = "*" // todas as músicas
@@ -85,7 +86,7 @@ const SORTS: Record<SortKey, (a: Item, b: Item) => number> = {
   ext: (a, b) => compare(a.ext, b.ext),
   duration: (a, b) => a.duration - b.duration,
   bpm: (a, b) => a.bpm - b.bpm,
-  key: (a, b) => compare(a.key, b.key),
+  key: (a, b) => (camelot(a.key)?.order ?? 0) - (camelot(b.key)?.order ?? 0),
 }
 
 export const selectList = memo(

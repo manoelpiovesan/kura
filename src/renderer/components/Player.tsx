@@ -6,6 +6,7 @@ import { Slider } from "@/components/ui/slider"
 import { time } from "@/lib/format"
 import { audio, setVolume, showCurrent, skip, togglePlay, usePlayer } from "@/lib/player"
 import { folderName, setEnergy, useStore } from "@/lib/store"
+import { keyLabel } from "@/lib/camelot"
 import { BeatGrid } from "./BeatGrid"
 import { Waveform } from "@/lib/waveform"
 import { EnergyControl } from "./Energy"
@@ -108,7 +109,7 @@ export function Player() {
         <div className="flex min-w-0 items-center justify-end gap-4">
           {track && (
             <Button variant={showGrid ? "secondary" : "ghost"} size="sm" aria-pressed={showGrid} title="Conferir BPM e grade" className="shrink-0 tabular-nums" onClick={() => setShowGrid(!showGrid)}>
-              {track.bpm ? `${Math.round(track.bpm * 10) / 10} BPM` : "Grade"}{track.key && ` · ${track.key}`}
+              {track.bpm ? `${Math.round(track.bpm * 10) / 10} BPM` : "Grade"}{track.key && ` · ${keyLabel(track.key)}`}
             </Button>
           )}
           {track && <Tags track={track} focusable />}

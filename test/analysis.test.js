@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { analyze } from '../src/renderer/lib/analysis.js';
+import { camelot, keyLabel } from '../src/renderer/lib/camelot.js';
 import { detectKey } from '../src/renderer/lib/key.js';
 
 const { Essentia, EssentiaWASM } = createRequire(import.meta.url)('essentia.js');
@@ -48,4 +49,12 @@ test('tom maior e menor', () => {
 test('silêncio não inventa resultado', () => {
   assert.deepEqual(analyze(new Float32Array(RATE * 10), RATE), { bpm: 0, first: 0 });
   assert.equal(detectKey(essentia, new Float32Array(RATE * 10), RATE), '');
+});
+
+test('tom em Camelot e por extenso', () => {
+  assert.equal(keyLabel('Gm'), '6A · G minor');
+  assert.equal(keyLabel('C'), '8B · C major');
+  assert.equal(keyLabel('F#m'), '11A · F# minor');
+  assert.equal(keyLabel(''), '');
+  assert.ok(camelot('Am').order < camelot('C').order && camelot('C').order < camelot('Em').order);
 });

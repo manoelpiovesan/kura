@@ -1,29 +1,22 @@
 import { useState } from "react"
-import { ActivityIcon, Loader2Icon, SearchIcon } from "lucide-react"
+import { ActivityIcon, SearchIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Toggle } from "@/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { analyzeTracks, canAnalyze, cancelAnalysis, useAnalyzer } from "@/lib/analyzer"
+import { analyzeTracks, canAnalyze, useAnalyzer } from "@/lib/analyzer"
 import { longTime, number, plural } from "@/lib/format"
 import { clearFilters, folderName, isFiltered, removeTag, renameTag, selectList, selectPicked, selectTags, set, toggled, useStore } from "@/lib/store"
 import { EnergyBars } from "./Energy"
 
-/** Analisa o que ainda falta na lista visível, ou mostra o andamento. */
+/** Analisa o que ainda falta na lista visível. O andamento aparece no rodapé. */
 function Analyze() {
   const list = useStore(selectList)
-  const { queue, done } = useAnalyzer()
+  const busy = useAnalyzer((a) => a.queue.length > 0)
   const missing = list.filter((t) => !t.analyzed && canAnalyze(t.id))
-  if (queue.length) {
-    return (
-      <Button variant="ghost" size="sm" className="window-no-drag tabular-nums" onClick={cancelAnalysis} title="Cancelar a análise">
-        <Loader2Icon className="animate-spin" />Analisando {done + 1} de {done + queue.length}
-      </Button>
-    )
-  }
-  if (!missing.length) return null
+  if (busy || !missing.length) return null
   return (
     <Button variant="ghost" size="sm" className="window-no-drag" onClick={() => analyzeTracks(missing.map((t) => t.id))} title="Calcular BPM, grade e tom do que falta nesta lista">
       <ActivityIcon />Analisar {number(missing.length)}
