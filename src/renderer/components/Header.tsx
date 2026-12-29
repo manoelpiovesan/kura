@@ -11,6 +11,7 @@ import { longTime, number, plural } from "@/lib/format"
 import { clearFilters, folderName, isFiltered, removeTag, renameTag, selectList, selectPicked, selectTags, set, toggled, useStore } from "@/lib/store"
 import { DownloadButton } from "./Download"
 import { EnergyBars } from "./Energy"
+import { ExportButton } from "./Export"
 
 /** Analisa o que ainda falta na lista visível. O andamento aparece no rodapé. */
 function Analyze() {
@@ -44,6 +45,7 @@ export function Header() {
       </div>
       <Analyze />
       <DownloadButton />
+      <ExportButton />
       <InputGroup className="window-no-drag w-56 border-transparent bg-muted">
         <InputGroupAddon><SearchIcon /></InputGroupAddon>
         <InputGroupInput

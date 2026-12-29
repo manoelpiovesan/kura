@@ -1,11 +1,14 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell } from 'electron';
 import { createHash } from 'node:crypto';
 import { watch } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
+import { camelot } from '../renderer/lib/camelot.js';
 import { download } from './download.js';
+import { ejectDrive, listDrives } from './drives.js';
+import { UsbExport } from './export.js';
 import { Library, UserError } from './library.js';
 import { serveAudio } from './media.js';
 import { BUCKETS } from './pcm.js';
@@ -30,6 +33,7 @@ let notes;
 let cache;
 let library;
 let downloading;
+let usb; // exportação em andamento
 const soundcloudLikes = createSoundCloud();
 let win;
 
@@ -106,6 +110,54 @@ async function loadMeta() {
   clearInterval(timer);
   flush();
 }
+
+async function metaOf(t) {
+  const key = cacheKey(t);
+  cache.meta[key] ??= await run('meta', library.abs(t.path));
+  return cache.meta[key];
+}
+
+// ---- Pendrive ----
+
+/** Capa quadrada nos dois tamanhos que os CDJs usam. */
+async function thumbs(t) {
+  const cover = await run('cover', library.abs(t.path));
+  const image = cover ? nativeImage.createFromBuffer(Buffer.from(cover.data)) : null;
+  if (!image || image.isEmpty()) return null;
+  const { width, height } = image.getSize();
+  const side = Math.min(width, height);
+  const square = image.crop({ x: (width - side) >> 1, y: (height - side) >> 1, width: side, height: side });
+  const jpeg = (size) => square.resize({ width: size, height: size, quality: 'best' }).toJPEG(90);
+  return { small: jpeg(80), large: jpeg(240) };
+}
+
+async function openDrive(root) {
+  const drive = (await listDrives()).find((d) => d.root === root);
+  if (!drive) throw new UserError('O pendrive não está mais conectado.');
+  if (!drive.readable) throw new UserError('Os CDJs não leem este pendrive. Ele precisa estar formatado em FAT32.');
+  return new UsbExport({
+    root, library, metaOf, thumbs,
+    onProgress: (bytes) => send('export', bytes),
+    keyName: (key) => (config.keyNotation === 'camelot' ? camelot(key)?.code : key) ?? '',
+    free: async () => (await fs.statfs(root).then((s) => s.bavail * s.bsize)),
+  });
+}
+
+/** Erros do pendrive em português; os demais seguem como estão. */
+const onDrive = async (work) => {
+  try {
+    return await work();
+  } catch (err) {
+    if (err.code === 'ENOSPC') throw new UserError('O pendrive ficou sem espaço.');
+    if (err.code === 'EROFS' || err.code === 'EACCES' || err.code === 'EPERM') throw new UserError('O pendrive está protegido contra gravação.');
+    if (err.code === 'EIO' || err.code === 'ENODEV' || err.code === 'ENXIO') throw new UserError('O pendrive foi desconectado ou está com defeito.');
+    throw err;
+  }
+};
+const activeExport = () => {
+  if (!usb) throw new UserError('Nenhuma exportação em andamento.');
+  return usb;
+};
 
 // ---- Observa mudanças feitas fora do app ----
 
@@ -189,6 +241,41 @@ const methods = {
     }
   },
   cancelDownload: () => downloading?.cancel(),
+  listDrives,
+  driveContent: (root) => onDrive(async () => (await openDrive(root)).content()),
+  async ejectDrive(root) {
+    if (usb) throw new UserError('Espere a exportação terminar para ejetar.');
+    if (!(await listDrives()).some((d) => d.root === root)) throw new UserError('O pendrive não está mais conectado.');
+    if (!await ejectDrive(root)) throw new UserError('Algum programa está usando o pendrive. Feche-o e tente de novo.');
+  },
+  planExport: (root, folders, extras) => onDrive(async () => (await openDrive(root)).plan(folders, extras)),
+  startExport: (root, folders, extras) => onDrive(async () => {
+    if (usb) throw new UserError('Já há uma exportação em andamento.');
+    const next = await openDrive(root);
+    usb = next;
+    try {
+      const plan = await next.plan(folders, extras);
+      if (!plan.fits) throw new UserError('As músicas não cabem no pendrive.');
+      await next.start();
+      return plan;
+    } catch (err) {
+      usb = null;
+      throw err;
+    }
+  }),
+  exportTrack: (id, waves) => onDrive(() => activeExport().track(id, waves)),
+  finishExport: () => onDrive(async () => {
+    const current = activeExport();
+    const count = await current.finish();
+    usb = null;
+    return count;
+  }),
+  stopExport: () => usb?.stop(),
+  async abortExport() {
+    const current = usb;
+    usb = null;
+    await current?.abort().catch(() => {}); // o pendrive pode já ter saído
+  },
   soundcloudUser: () => config.soundcloudUser,
   async soundcloudLikes(user, next) {
     const page = await soundcloudLikes(user, next);

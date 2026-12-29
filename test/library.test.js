@@ -160,6 +160,20 @@ test('BPM, grade e tom ficam guardados mesmo sem energia ou tags e acompanham a 
   assert.throws(() => lib.setAnalysis(id, { bpm: 5000, first: 0, key: '' }), /entre 30 e 300/);
 });
 
+test('grade corrigida à mão resiste a uma nova análise, que só atualiza o tom', () => {
+  const { id } = get('solta.mp3');
+  const grid = () => { const { bpm, first, key } = note('solta.mp3'); return { bpm, first, key }; };
+  lib.setAnalysis(id, { bpm: 128, first: 0.25, key: 'Am' });
+  lib.setAnalysis(id, { bpm: 126, first: 0.5, key: 'Am', manual: true });
+  lib.setAnalysis(id, { bpm: 128, first: 0.1, key: 'C' });
+  assert.deepEqual(grid(), { bpm: 126, first: 0.5, key: 'C' });
+  lib.setAnalysis(id, { bpm: 127, first: 0.6, key: 'C', manual: true });
+  assert.deepEqual(grid(), { bpm: 127, first: 0.6, key: 'C' });
+  lib.setAnalysis(id, { bpm: 128, first: 0.1, key: 'C', replace: true });
+  lib.setAnalysis(id, { bpm: 129, first: 0.2, key: 'C' });
+  assert.deepEqual(grid(), { bpm: 129, first: 0.2, key: 'C' });
+});
+
 test('editar muda título e artista nas anotações e renomeia o arquivo sem tocar no conteúdo', async () => {
   const { id, file } = get('solta.mp3');
   const before = await fs.readFile(lib.abs('solta.mp3'));

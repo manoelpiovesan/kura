@@ -1,7 +1,7 @@
 {
   "name": "kura",
   "productName": "Kura",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "description": "Organizador de músicas baixadas: pastas, energia, tags e waveform.",
   "author": "Manoel",
   "license": "AGPL-3.0-only",
@@ -51,6 +51,8 @@
     "files": [
       "src/main/**",
       "src/preload.cjs",
+      "src/renderer/lib/camelot.js",
+      "NOTICE.md",
       "out/**",
       "build/icon.png",
       "LICENSE"
