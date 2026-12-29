@@ -67,7 +67,7 @@ Rate tracks from 1 to 5 and tag many at once. Combine energy, tags and search to
 - **Light and dark themes**, following the system.
 
 > [!NOTE]
-> The interface is currently in Portuguese. The screenshots use made-up tracks.
+> The interface is available in Portuguese, English and Spanish (see [Settings](#settings)). The screenshots show it in Portuguese and use made-up tracks.
 
 ## Your files are safe
 
@@ -136,7 +136,7 @@ Tempo and beatgrid are estimated by Kura's own code, and the key by [Essentia](h
 
 **Check the results before you rely on them.** The first beat of the bar can be off, and key detection is the least reliable part. Tracks longer than 20 minutes are not analyzed.
 
-Grids you fix by hand are kept when you analyze a list or selection again; only **Analisar de novo**, under the zoomed view, replaces them.
+Grids you fix by hand are kept when you analyze a list or selection again; only **Analisar de novo**, under the zoomed view, replaces them. When a new version of Kura improves the detection, older grids are redone as you play, analyze or export those tracks.
 
 ## Downloading
 
@@ -157,6 +157,14 @@ The `[default]` extra is needed for YouTube. Keep yt-dlp up to date (`pipx upgra
 - **SoundCloud likes:** they come from the API that SoundCloud's own website uses, which is not official and may change without notice. Tracks that only offer a 30 second preview cannot be downloaded.
 
 Download only what you have the right to.
+
+## Settings
+
+The gear button at the bottom of the sidebar opens the settings.
+
+- **Language:** Portuguese, English or Spanish. Kura asks for it the first time it runs.
+- **Theme:** light or dark. Until you choose one, Kura follows the system.
+- **Delete saved data:** removes what Kura created: titles, artists, energy, tags, BPM, beatgrid and key, the caches, and your preferences. The language and the chosen music folder are kept, and Kura restarts. **Your music files are never touched**, and there is no undo.
 
 ## Playback formats
 
@@ -218,6 +226,7 @@ npm start
 | Path | What it is |
 |---|---|
 | `src/main/` | The Electron main process. `library.js` has the folder rules, `download.js` the downloads, and `export.js` and `rekordbox/` the USB export. |
+| `src/shared/` | Text in the three languages, used by both processes. Add new text to all of them. |
 | `src/renderer/` | The interface, built with React, Tailwind CSS and [shadcn/ui](https://ui.shadcn.com), and the audio analysis. |
 | `src/preload.cjs` | The bridge between the two. |
 | `test/` | Tests, run with `node --test`. |

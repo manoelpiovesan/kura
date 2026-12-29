@@ -1,5 +1,7 @@
 import { cn } from "cn"
 
+import { t } from "@/lib/i18n"
+
 const LEVELS = [1, 2, 3, 4, 5]
 
 /** Barras só para leitura, usadas no filtro. */
@@ -20,10 +22,10 @@ export function EnergyControl({ level, onChange, focusable = false, className }:
   level: number; onChange: (level: number) => void; focusable?: boolean; className?: string
 }) {
   return (
-    <div className={cn("energy interactive h-6", className)} data-level={level} role="group" aria-label={level ? `Energia ${level} de 5` : "Energia não definida"}>
+    <div className={cn("energy interactive h-6", className)} data-level={level} role="group" aria-label={level ? t("energy.value", { level }) : t("energy.unset")}>
       {LEVELS.map((n) => (
         <button
-          key={n} type="button" tabIndex={focusable ? 0 : -1} title={`Energia ${n}`} aria-label={`Energia ${n}`} aria-pressed={n === level}
+          key={n} type="button" tabIndex={focusable ? 0 : -1} title={t("common.energyLevel", { level: n })} aria-label={t("common.energyLevel", { level: n })} aria-pressed={n === level}
           className="flex h-full w-[11px] items-end rounded-sm px-[1.5px] pb-[3px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
           data-on={n <= level || undefined}
           onClick={(e) => {

@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { locale, t as tr } from '../shared/i18n/index.js';
 import { UserError } from './library.js';
 import { anlzFolder, beatGrid, buildAnlz } from './rekordbox/anlz.js';
 import { buildPdb, readTrackPaths } from './rekordbox/pdb.js';
@@ -23,10 +24,10 @@ const TYPES = { mp3: 1, m4a: 4, aac: 4, flac: 5, wav: 11, aif: 12, aiff: 12 };
 
 /** Como os CDJs lidam com o formato: "ok", "new" (só CDJ-2000NXS2 em diante) ou o motivo de não tocar. */
 export function compatibility({ ext, size }, meta) {
-  if (!TYPES[ext]) return `CDJs não tocam ${ext.toUpperCase()}`;
-  if (size > FAT_LIMIT) return 'passa de 4 GB';
-  if (meta.sampleRate > 96000) return `${meta.sampleRate / 1000} kHz é demais para um CDJ`;
-  if (meta.bits > 24) return `CDJs não tocam áudio de ${meta.bits} bits`;
+  if (!TYPES[ext]) return tr('skip.format', { format: ext.toUpperCase() });
+  if (size > FAT_LIMIT) return tr('skip.size');
+  if (meta.sampleRate > 96000) return tr('skip.rate', { n: meta.sampleRate / 1000 });
+  if (meta.bits > 24) return tr('skip.bits', { bits: meta.bits });
   return ext === 'flac' || /alac/i.test(meta.codec) || meta.sampleRate > 48000 ? 'new' : 'ok';
 }
 
@@ -165,7 +166,7 @@ async function copyAudio(from, to, ext, onBlock) {
     const fh = await fs.open(tmp, 'r+');
     try {
       await fh.sync();
-      if ((await fh.stat()).size !== (await fs.stat(from)).size) throw new UserError('A cópia ficou incompleta.');
+      if ((await fh.stat()).size !== (await fs.stat(from)).size) throw new UserError(tr('error.incompleteCopy'));
     } finally {
       await fh.close();
     }
@@ -213,7 +214,7 @@ export class UsbExport {
       manifest = {};
     }
     if (!checkManifest(manifest)) {
-      throw new UserError('O registro do Kura neste pendrive está danificado (PIONEER/kura.json).');
+      throw new UserError(tr('error.manifest'));
     }
     let listed = [];
     if (pdb) {
@@ -222,7 +223,7 @@ export class UsbExport {
         listed = readTrackPaths(pdb);
         foreign = !saved || listed.some((p) => !manifest.files[p]);
       } catch { /* banco ilegível: não é do Kura */ }
-      if (foreign) throw new UserError('Este pendrive já tem uma biblioteca feita por outro programa, como o rekordbox. Use um pendrive sem ela.');
+      if (foreign) throw new UserError(tr('error.foreignLibrary'));
     }
     this.old = manifest;
     this.listed = listed;
@@ -262,7 +263,7 @@ export class UsbExport {
     const accepted = [];
     for (const t of tracks) {
       const meta = await this.metaOf(t).catch(() => null);
-      const state = meta ? compatibility(t, meta) : 'o arquivo não pôde ser lido';
+      const state = meta ? compatibility(t, meta) : tr('skip.unreadable');
       if (state !== 'ok' && state !== 'new') {
         skipped.push({ file: t.file, reason: state });
         continue;
@@ -291,7 +292,7 @@ export class UsbExport {
       const item = { t, meta, device, copy, entry: { ...(copy ? { anlz: old?.anlz } : old), source: t.path, size: t.size, mtime: t.mtime, lead } };
       this.items.set(t.id, item);
       const analyzable = meta.duration > 0 && meta.duration <= MAX_ANALYSIS;
-      const grid = analyzable && !this.library.annotation(t)?.grid;
+      const grid = analyzable && !this.library.view(t).analyzed;
       const waves = analyzable && (copy || grid || item.entry.sig !== this.#signature(t, item.entry));
       if (copy) bytes += t.size;
       if (copy || waves) work.push({ id: t.id, lead, grid, waves });
@@ -321,13 +322,13 @@ export class UsbExport {
   /** Copia uma música e grava a análise dela. `waves` nulo: o CDJ analisa sozinho ao carregar. */
   async track(id, waves) {
     const item = this.items.get(id);
-    if (!item) throw new UserError('Música fora da exportação.');
+    if (!item) throw new UserError(tr('error.notInExport'));
     const { t, device, entry, meta } = item;
     // A música saiu da coleção enquanto as outras eram copiadas: segue sem ela.
     if (!await fs.access(this.library.abs(t.path)).then(() => true, () => false)) return false;
     if (item.copy) {
       await copyAudio(this.library.abs(t.path), this.#abs(device), t.ext, (bytes) => {
-        if (this.stopped) throw new UserError('Exportação cancelada.');
+        if (this.stopped) throw new UserError(tr('error.exportCancelled'));
         this.copied += bytes;
         this.onProgress(this.copied);
       });
@@ -422,7 +423,7 @@ export class UsbExport {
     const sorted = items
       .map(({ t, meta, device, entry }) => ({ t, meta, device, entry, view: this.library.view(t) }))
       .map((i) => ({ ...i, title: i.view.customTitle || i.meta.title || i.t.file.slice(0, -(i.t.ext.length + 1)) }))
-      .sort((a, b) => a.title.localeCompare(b.title, 'pt', { numeric: true, sensitivity: 'base' }));
+      .sort((a, b) => a.title.localeCompare(b.title, locale(), { numeric: true, sensitivity: 'base' }));
 
     const tracks = sorted.map(({ t, meta, device, entry, view, title }, i) => {
       const artistId = artists.id((view.customArtist || meta.artist).slice(0, 250));
@@ -454,7 +455,7 @@ const artPath = (n, suffix = '') => `/PIONEER/Artwork/${String(Math.floor(n / 20
 /** Pastas do Kura viram pastas e playlists no CDJ; energia e tags viram playlists à parte. */
 export function buildPlaylists(tracks, extras) {
   const nodes = [];
-  const compare = (a, b) => a.localeCompare(b, 'pt', { numeric: true, sensitivity: 'base' });
+  const compare = (a, b) => a.localeCompare(b, locale(), { numeric: true, sensitivity: 'base' });
   const add = (parent, name, ids) => {
     const node = { id: nodes.length + 1, parent, name: name.slice(0, 250), folder: !ids, tracks: ids, order: nodes.filter((n) => n.parent === parent).length };
     nodes.push(node);
@@ -487,7 +488,7 @@ export function buildPlaylists(tracks, extras) {
     }
   };
   walk('', 0);
-  if (own.has('')) add(0, 'Sem pasta', own.get(''));
+  if (own.has('')) add(0, tr('folder.loose'), own.get(''));
   if (!extras) return nodes;
 
   const group = (title, names, has) => {
@@ -495,7 +496,7 @@ export function buildPlaylists(tracks, extras) {
     const parent = add(0, title);
     for (const name of names) add(parent, String(name), tracks.filter((t) => has(t, name)).map((t) => t.id));
   };
-  group('Energia', [5, 4, 3, 2, 1].filter((e) => tracks.some((t) => t.energy === e)), (t, e) => t.energy === e);
-  group('Tags', [...new Set(tracks.flatMap((t) => t.tags))].sort(compare), (t, tag) => t.tags.includes(tag));
+  group(tr('common.energy'), [5, 4, 3, 2, 1].filter((e) => tracks.some((t) => t.energy === e)), (t, e) => t.energy === e);
+  group(tr('common.tags'), [...new Set(tracks.flatMap((t) => t.tags))].sort(compare), (t, tag) => t.tags.includes(tag));
   return nodes;
 }

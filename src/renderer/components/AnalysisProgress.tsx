@@ -2,14 +2,14 @@ import { XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { cancelAnalysis, useAnalyzer } from "@/lib/analyzer"
-import { number } from "@/lib/format"
+import { t } from "@/lib/i18n"
 
 /** Faixa fina no rodapé enquanto há músicas na fila de análise. */
 export function AnalysisProgress() {
   const { queue, done } = useAnalyzer()
   if (!queue.length) return null
   const total = done + queue.length
-  return <ProgressStrip text={`Analisando ${number(done + 1)} de ${number(total)}`} done={done} total={total} cancelLabel="Cancelar a análise" onCancel={cancelAnalysis} />
+  return <ProgressStrip text={t("analysis.progress", { done: done + 1, total })} done={done} total={total} cancelLabel={t("analysis.cancel")} onCancel={cancelAnalysis} />
 }
 
 type StripProps = { text: string; done: number; total: number; cancelLabel: string; onCancel: () => void }

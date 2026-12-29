@@ -275,7 +275,8 @@ function grid(env, bpm, rate, start) {
   const period = (60 * env.fps) / bpm;
   const bar = 240 / bpm;
   // O fluxo espectral acusa o ataque quando ele entra na janela, antes do centro dela.
-  const latency = (FRAME * 0.75) / rate;
+  // O fator foi medido contra o estalo do bumbo em músicas reais.
+  const latency = (FRAME * 0.6) / rate;
   const fold = foldBeat(env, period);
   let best = -Infinity;
   let first = 0;
@@ -293,7 +294,8 @@ function grid(env, bpm, rate, start) {
       }
     });
   }
-  return first;
+  // Um "1" no instante zero pode cair um triz antes dele, o que daria a volta para o compasso seguinte.
+  return bar - first < 0.015 ? 0 : first;
 }
 
 /** @returns {{bpm:number, first:number}} bpm 0 quando não há pulso reconhecível. */

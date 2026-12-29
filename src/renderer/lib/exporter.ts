@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { createAnalyst } from "./analyzer"
 import { call, type Drive, type DriveTrack, type Plan } from "./api"
 import { decodeMono } from "./audio-data"
-import { plural } from "./format"
+import { t } from "./i18n"
 import { LOOSE, patch, useStore } from "./store"
 
 type State = {
@@ -73,9 +73,9 @@ export async function ejectDrive(root: string) {
   set({ ejecting: root })
   try {
     await call("ejectDrive", root)
-    toast.success("Pode tirar o pendrive")
+    toast.success(t("export.ejected"))
   } catch (err) {
-    toast.error("O pendrive não foi ejetado", { description: (err as Error).message })
+    toast.error(t("export.ejectFailed"), { description: (err as Error).message })
   } finally {
     set({ ejecting: null })
     void refreshDrives()
@@ -138,7 +138,7 @@ export async function startExport() {
       return null
     }
   }
-  const checkStop = () => { if (get().running!.stopping) throw new Error("Cancelada") }
+  const checkStop = () => { if (get().running!.stopping) throw new Error("cancelled") }
   try {
     const { work, bytes } = await call("startExport", root, folders, extras)
     set((s) => ({ running: { ...s.running!, total: work.length, bytes } }))
@@ -155,15 +155,15 @@ export async function startExport() {
     }
     checkStop()
     const count = await call("finishExport")
-    toast.success(`${plural(count, "música", "músicas")} no pendrive`, {
+    toast.success(t("export.done", { n: count }), {
       duration: 12000,
-      action: { label: "Ejetar", onClick: () => void ejectDrive(root) },
-      description: ["Ejete o pendrive antes de tirar.", plain && `${plural(plain, "música foi", "músicas foram")} sem grade nem waveform.`].filter(Boolean).join(" "),
+      action: { label: t("export.eject"), onClick: () => void ejectDrive(root) },
+      description: [t("export.ejectBefore"), plain && t("export.plain", { n: plain })].filter(Boolean).join(" "),
     })
   } catch (err) {
     await call("abortExport").catch(() => {})
-    if (get().running!.stopping) toast("Exportação cancelada", { description: "O pendrive continua com a lista anterior. Da próxima vez, o que já foi copiado é aproveitado." })
-    else toast.error("A exportação parou", { description: (err as Error).message, duration: 12000 })
+    if (get().running!.stopping) toast(t("export.cancelled"), { description: t("export.cancelledHint") })
+    else toast.error(t("export.stopped"), { description: (err as Error).message, duration: 12000 })
   } finally {
     analyst.stop()
     set({ running: null })

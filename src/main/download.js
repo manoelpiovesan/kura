@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { t } from '../shared/i18n/index.js';
 import { moveFile, UserError } from './library.js';
 
 const HOSTS = ['youtube.com', 'youtu.be', 'soundcloud.com'];
@@ -14,10 +15,10 @@ export function checkUrl(raw) {
   try {
     url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
   } catch {
-    throw new UserError('Cole um link do YouTube ou do SoundCloud.');
+    throw new UserError(t('error.badLink'));
   }
   const host = url.hostname.toLowerCase();
-  if (!HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) throw new UserError('Cole um link do YouTube ou do SoundCloud.');
+  if (!HOSTS.some((h) => host === h || host.endsWith(`.${h}`))) throw new UserError(t('error.badLink'));
   return url.href;
 }
 
@@ -72,12 +73,12 @@ export function download({ url, root, tmp, jsRuntime, onProgress }) {
   const run = async () => {
     const address = checkUrl(url);
     const [program, ffmpeg] = await Promise.all([findProgram('yt-dlp'), findProgram('ffmpeg')]);
-    if (!program || !ffmpeg) throw new UserError(`Instale o ${[!program && 'yt-dlp', !ffmpeg && 'ffmpeg'].filter(Boolean).join(' e o ')} para baixar músicas.`);
+    if (!program || !ffmpeg) throw new UserError(t('error.install', { programs: [!program && 'yt-dlp', !ffmpeg && 'ffmpeg'].filter(Boolean).join(t('error.and')) }));
 
     await fs.mkdir(tmp, { recursive: true });
     const dir = await fs.mkdtemp(path.join(tmp, 'd-'));
     try {
-      if (cancelled) throw new UserError('Download cancelado.');
+      if (cancelled) throw new UserError(t('error.downloadCancelled'));
       let error = '';
       const code = await new Promise((resolve, reject) => {
         child = spawn(program, ytDlpArgs(address, dir, jsRuntime), {
@@ -94,12 +95,12 @@ export function download({ url, root, tmp, jsRuntime, onProgress }) {
         child.on('error', reject);
         child.on('close', resolve);
       });
-      if (cancelled) throw new UserError('Download cancelado.');
+      if (cancelled) throw new UserError(t('error.downloadCancelled'));
 
       const files = (await fs.readdir(dir)).filter((f) => f.toLowerCase().endsWith('.mp3'));
       if (!files.length) {
         const reason = error.split('\n').filter((l) => l.startsWith('ERROR:')).pop()?.slice(7).trim();
-        throw new UserError(`Não foi possível baixar. ${reason ?? `O yt-dlp terminou com o código ${code}.`}`);
+        throw new UserError(t('error.downloadFailed', { reason: reason ?? t('error.ytdlpCode', { code: String(code) }) }));
       }
       const added = [];
       const skipped = [];

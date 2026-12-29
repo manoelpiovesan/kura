@@ -1,7 +1,13 @@
+import type { Language } from "./i18n"
+
+export type Theme = "dark" | "light"
+
 export type Track = {
   id: number; path: string; folder: string; file: string; ext: string
   size: number; mtime: number; added: number; energy: number; tags: string[]
-  bpm: number; first: number; key: string; analyzed: boolean
+  bpm: number; first: number; key: string
+  /** Falso também quando a grade é de uma versão antiga da detecção; ela aparece até ser refeita. */
+  analyzed: boolean
   customTitle: string; customArtist: string
 }
 export type Meta = { title: string; artist: string; album: string; duration: number }
@@ -26,8 +32,9 @@ export type Plan = {
 }
 
 type Api = {
-  init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation }
-  setPreference(key: "volume" | "sort" | "keyNotation", value: number | Sort | KeyNotation): void
+  init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation; language: Language; askLanguage: boolean; theme: Theme }
+  setPreference(key: "volume" | "sort" | "keyNotation" | "language" | "theme", value: number | Sort | KeyNotation | Language | Theme): void
+  resetData(): void
   setEnergy(ids: number[], energy: number): Track[]
   setAnalysis(id: number, grid: Grid & { manual?: boolean; replace?: boolean }): Track[]
   download(url: string): { added: string[]; skipped: string[] }
