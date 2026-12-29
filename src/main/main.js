@@ -223,7 +223,7 @@ const methods = {
     const { language } = startLanguage(config, app.getLocale());
     return {
       ...library.snapshot(), volume: config.volume, sort: config.sort, keyNotation: config.keyNotation,
-      language, askLanguage, theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
+      language, askLanguage, version: app.getVersion(), theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
     };
   },
   setPreference(key, value) {

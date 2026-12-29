@@ -24,9 +24,9 @@ function Root() {
   )
 }
 
-const { volume, sort, keyNotation, language, askLanguage, theme, ...snapshot } = await call("init")
+const { volume, sort, keyNotation, language, askLanguage, version, theme, ...snapshot } = await call("init")
 applyLanguage(language)
 setVolume(volume)
-set({ sort, keyNotation, theme, askLanguage })
+set({ sort, keyNotation, theme, askLanguage, version })
 loadSnapshot(snapshot)
 createRoot(document.getElementById("root")!).render(<Root />)

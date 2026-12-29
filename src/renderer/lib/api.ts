@@ -32,7 +32,7 @@ export type Plan = {
 }
 
 type Api = {
-  init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation; language: Language; askLanguage: boolean; theme: Theme }
+  init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation; language: Language; askLanguage: boolean; version: string; theme: Theme }
   setPreference(key: "volume" | "sort" | "keyNotation" | "language" | "theme", value: number | Sort | KeyNotation | Language | Theme): void
   resetData(): void
   setEnergy(ids: number[], energy: number): Track[]
