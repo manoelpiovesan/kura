@@ -13,7 +13,7 @@ const BANDS = EDGES.length + 1;
 const BINS = 64; // divisões de uma batida
 
 /** FFT radix-2 no lugar, com os senos e cossenos já calculados para o tamanho dado. */
-function createFft(n) {
+export function createFft(n) {
   const cos = Float64Array.from({ length: n / 2 }, (_, k) => Math.cos((-2 * Math.PI * k) / n));
   const sin = Float64Array.from({ length: n / 2 }, (_, k) => Math.sin((-2 * Math.PI * k) / n));
   return (re, im) => {
