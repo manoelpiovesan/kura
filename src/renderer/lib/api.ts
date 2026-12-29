@@ -15,6 +15,8 @@ export type MoveResult = { moved: number; failed: { file: string; reason: string
 export type Grid = { bpm: number; first: number; key: string }
 export type Waves = Record<"preview" | "tiny" | "detail" | "colorPreview" | "colorDetail", Uint8Array>
 export type Drive = { root: string; name: string; type: string; readable: boolean; size: number; free: number }
+/** Música que já está no pendrive; `id` nulo quando a original saiu da coleção. */
+export type DriveTrack = { id: number | null; folder: string; file: string; size: number }
 export type Plan = {
   total: number; bytes: number; removed: number; fits: boolean
   /** Músicas a copiar ou a analisar de novo. */
@@ -31,7 +33,8 @@ type Api = {
   download(url: string): { added: string[]; skipped: string[] }
   cancelDownload(): void
   listDrives(): Drive[]
-  driveContent(root: string): { folders: string[]; extras: boolean }
+  driveContent(root: string): { folders: string[]; extras: boolean; tracks: DriveTrack[] }
+  ejectDrive(root: string): void
   planExport(root: string, folders: string[], extras: boolean): Plan
   startExport(root: string, folders: string[], extras: boolean): Plan
   exportTrack(id: number, waves: Waves | null): boolean

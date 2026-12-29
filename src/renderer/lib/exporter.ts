@@ -2,7 +2,7 @@ import { create } from "zustand"
 import { toast } from "sonner"
 
 import { createAnalyst } from "./analyzer"
-import { call, type Drive, type Plan } from "./api"
+import { call, type Drive, type DriveTrack, type Plan } from "./api"
 import { decodeMono } from "./audio-data"
 import { plural } from "./format"
 import { LOOSE, patch, useStore } from "./store"
@@ -11,6 +11,10 @@ type State = {
   open: boolean
   drives: Drive[] | null
   root: string | null
+  /** O que já está no pendrive escolhido; null enquanto não foi lido. */
+  content: DriveTrack[] | null
+  /** Pendrive sendo ejetado. */
+  ejecting: string | null
   /** Pastas marcadas; cada uma inclui as subpastas. */
   folders: string[]
   extras: boolean
@@ -25,13 +29,13 @@ type State = {
 }
 
 export const useExport = create<State>(() => ({
-  open: false, drives: null, root: null, folders: [], extras: true, plan: null, error: "", running: null,
+  open: false, drives: null, root: null, content: null, ejecting: null, folders: [], extras: true, plan: null, error: "", running: null,
 }))
 const get = useExport.getState
 const set = useExport.setState
 
 export function openExport(folder?: string) {
-  set({ open: true, root: null, plan: null, error: "", folders: folder ? [folder] : [], extras: true })
+  set({ open: true, root: null, content: null, plan: null, error: "", folders: folder ? [folder] : [], extras: true })
   void refreshDrives()
 }
 
@@ -41,7 +45,7 @@ export async function refreshDrives() {
   if (!get().open) return
   set({ drives })
   const { root } = get()
-  if (root && !drives.some((d) => d.root === root)) set({ root: null, plan: null, error: "" })
+  if (root && !drives.some((d) => d.root === root)) set({ root: null, content: null, plan: null, error: "" })
   const first = drives.find((d) => d.readable)
   if (!get().root && first) void chooseDrive(first.root)
 }
@@ -50,17 +54,31 @@ const covers = (parent: string, folder: string) => parent === folder || folder.s
 export const isIncluded = (folders: string[], folder: string) => folders.some((f) => covers(f, folder))
 
 export async function chooseDrive(root: string) {
-  set({ root, plan: null, error: "" })
+  set({ root, content: null, plan: null, error: "" })
   try {
     const saved = await call("driveContent", root)
     if (get().root !== root) return
     // O que já estava no pendrive continua marcado, junto com o que a pessoa acabou de escolher.
     const known = new Set([...useStore.getState().folders, LOOSE])
     const all = [...new Set([...get().folders, ...saved.folders.filter((f) => known.has(f))])]
-    set({ folders: all.filter((f) => !all.some((o) => o !== f && covers(o, f))), extras: saved.extras })
+    set({ folders: all.filter((f) => !all.some((o) => o !== f && covers(o, f))), extras: saved.extras, content: saved.tracks })
     await updatePlan()
   } catch (err) {
     if (get().root === root) set({ error: (err as Error).message })
+  }
+}
+
+export async function ejectDrive(root: string) {
+  if (get().ejecting || get().running) return
+  set({ ejecting: root })
+  try {
+    await call("ejectDrive", root)
+    toast.success("Pode tirar o pendrive")
+  } catch (err) {
+    toast.error("O pendrive não foi ejetado", { description: (err as Error).message })
+  } finally {
+    set({ ejecting: null })
+    void refreshDrives()
   }
 }
 
@@ -139,6 +157,7 @@ export async function startExport() {
     const count = await call("finishExport")
     toast.success(`${plural(count, "música", "músicas")} no pendrive`, {
       duration: 12000,
+      action: { label: "Ejetar", onClick: () => void ejectDrive(root) },
       description: ["Ejete o pendrive antes de tirar.", plain && `${plural(plain, "música foi", "músicas foram")} sem grade nem waveform.`].filter(Boolean).join(" "),
     })
   } catch (err) {

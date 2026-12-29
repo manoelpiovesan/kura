@@ -151,6 +151,26 @@ test('exporta, reaproveita o que já está lá e remove só o que é do Kura', a
   assert.equal((await files()).filter((f) => f.startsWith('PIONEER/Artwork')).length, 4);
 });
 
+test('mostra o que já está no pendrive, e só o que o CDJ encontra', async (t) => {
+  const { music, library, make, id, run } = await setup(t);
+  assert.deepEqual((await make().content()).tracks, []);
+  await run(['House/Deep']);
+  const names = async () => (await make().content()).tracks.map((x) => [x.folder, x.file, x.id !== null]).sort();
+  assert.deepEqual(await names(), [['House/Deep', 'Três.wav', true]]);
+
+  // Copiada, mas a exportação parou antes de entrar no banco: o CDJ ainda não a vê.
+  const e = make();
+  await e.plan(['House/Deep', '.'], true);
+  await e.start();
+  await e.track(id('solta.wav'), null);
+  await e.abort();
+  assert.equal((await names()).length, 1);
+
+  await fs.rm(path.join(music, 'House', 'Deep', 'Três.wav'));
+  await library.scan();
+  assert.deepEqual(await names(), [['House/Deep', 'Três.wav', false]]);
+});
+
 test('corrigir a grade refaz a análise sem copiar o áudio e mantém as cues do CDJ', async (t) => {
   const { usb, library, make, id, run } = await setup(t);
   await run(['.']);
