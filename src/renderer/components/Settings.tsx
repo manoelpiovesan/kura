@@ -32,6 +32,7 @@ const languages = () => Object.entries(LANGUAGES).map(([id, { name }]) => [id, n
 function Preferences({ confirm }: { confirm: () => void }) {
   const language = useStore((s) => s.language)
   const theme = useStore((s) => s.theme)
+  const version = useStore((s) => s.version)
   return (
     <>
       <DialogHeader>
@@ -57,7 +58,8 @@ function Preferences({ confirm }: { confirm: () => void }) {
         <p className="text-xs text-muted-foreground">{t("settings.dataHint")}</p>
         <Button type="button" variant="destructive" size="sm" onClick={confirm}>{t("settings.delete")}</Button>
       </div>
-      <DialogFooter>
+      <DialogFooter className="items-center sm:justify-between">
+        {version && <span className="text-[11px] tabular-nums text-muted-foreground/60 select-text">Kura {version}</span>}
         <Button type="button" variant="outline" onClick={() => set({ settings: false })}>{t("common.close")}</Button>
       </DialogFooter>
     </>

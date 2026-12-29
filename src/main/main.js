@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, protocol, session, shell } from 'electron';
 import { createHash } from 'node:crypto';
 import { watch } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -7,14 +7,17 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { camelot } from '../renderer/lib/camelot.js';
 import { isLanguage, setLanguage, t } from '../shared/i18n/index.js';
-import { loadConfig, startLanguage } from './config.js';
-import { download } from './download.js';
+import { cleanHidden } from '../shared/columns.js';
+import { loadConfig, remember, startLanguage } from './config.js';
+import { download, downloadFile, searchYoutube } from './download.js';
 import { ejectDrive, listDrives } from './drives.js';
+import { captureDownloads, gateUrl } from './gate.js';
 import { UsbExport } from './export.js';
 import { Library, UserError } from './library.js';
 import { serveAudio } from './media.js';
 import { BUCKETS } from './pcm.js';
 import { deleteAppData } from './reset.js';
+import { classifyLink } from '../shared/links.js';
 import { createSoundCloud, parseUser } from './soundcloud.js';
 import { JsonStore } from './store.js';
 
@@ -39,7 +42,7 @@ let downloading;
 let usb; // exportação em andamento
 let askLanguage; // primeira abertura: ainda não há idioma salvo
 let resetting = false; // excluindo os dados: nada mais é gravado
-const soundcloudLikes = createSoundCloud();
+const soundcloud = createSoundCloud();
 let win;
 
 const send = (channel, payload) => {
@@ -217,13 +220,69 @@ async function openRoot(root) {
 
 const peaksFile = (t) => data('peaks', createHash('sha1').update(cacheKey(t)).digest('hex'));
 
+let gateMark = ''; // música do SoundCloud que abriu a janela do gate, para marcá-la como baixada
+
+/** Janela do site de download grátis. O que ela baixar vai para a pasta raiz. */
+function openGate(address, mark) {
+  gateMark = mark;
+  const partition = 'persist:gate'; // sessão separada: o login nesses sites não se mistura com o app
+  const ses = session.fromPartition(partition);
+  if (!ses.kuraGate) {
+    ses.kuraGate = true;
+    ses.setPermissionRequestHandler((_contents, _permission, allow) => allow(false));
+    captureDownloads(ses, {
+      root: () => library.root,
+      tmp: data('downloads'),
+      report: (result) => {
+        if (result.added?.length) refresh().catch(() => {});
+        // Barra de progresso no ícone da barra de tarefas; some quando o download termina.
+        win?.setProgressBar(result.progress === undefined ? -1 : result.progress / 100);
+        send('gate', { ...result, mark: gateMark });
+      },
+    });
+  }
+  const webPreferences = { partition, sandbox: true, contextIsolation: true, nodeIntegration: false };
+  const gate = new BrowserWindow({ parent: win, width: 1040, height: 780, title: 'Kura', autoHideMenuBar: true, webPreferences });
+  gate.removeMenu();
+  // Os passos abrem janelas de login (SoundCloud, Spotify...): só http(s), na mesma sessão e sem acesso ao app.
+  gate.webContents.setWindowOpenHandler(({ url }) => (/^https?:/i.test(url)
+    ? { action: 'allow', overrideBrowserWindowOptions: { parent: gate, autoHideMenuBar: true, webPreferences } }
+    : { action: 'deny' }));
+  gate.webContents.on('will-navigate', (event, url) => { if (!/^https?:/i.test(url)) event.preventDefault(); });
+  gate.loadURL(address).catch(() => {});
+}
+
+/** Andamento do download: vai para a tela e para o ícone na barra de tarefas. */
+function progress(percent) {
+  send('download', percent);
+  win?.setProgressBar(percent / 100);
+}
+
+/** Só um download por vez; `start` devolve { done, cancel }. */
+async function runDownload(start) {
+  if (downloading) throw new UserError(t('error.downloadBusy'));
+  // Guarda o cancelamento antes de esperar o endereço do arquivo.
+  downloading = { done: null, cancel: () => {} };
+  win?.setProgressBar(2); // indeterminada, até chegar o primeiro percentual
+  try {
+    downloading = await start();
+    const result = await downloading.done;
+    await refresh();
+    return result;
+  } finally {
+    downloading = null;
+    win?.setProgressBar(-1);
+  }
+}
+
 const methods = {
   init() {
     loadMeta();
     const { language } = startLanguage(config, app.getLocale());
     return {
-      ...library.snapshot(), volume: config.volume, sort: config.sort, keyNotation: config.keyNotation,
-      language, askLanguage, theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
+      ...library.snapshot(), volume: config.volume, sort: config.sort, keyNotation: config.keyNotation, hiddenColumns: cleanHidden(config.hiddenColumns),
+      downloaded: Array.isArray(config.downloaded) ? config.downloaded : [],
+      language, askLanguage, version: app.getVersion(), theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
     };
   },
   setPreference(key, value) {
@@ -237,26 +296,41 @@ const methods = {
       nativeTheme.themeSource = value;
     }
     if (key === 'keyNotation' && (value === 'camelot' || value === 'name')) config.keyNotation = value;
+    if (key === 'hiddenColumns') config.hiddenColumns = cleanHidden(value);
     if (key === 'volume' && Number.isFinite(value)) config.volume = Math.min(1, Math.max(0, value));
     if (key === 'sort' && typeof value?.key === 'string') config.sort = { key: value.key, dir: value.dir === -1 ? -1 : 1 };
     config.save();
   },
-  async download(url) {
-    if (downloading) throw new UserError(t('error.downloadBusy'));
-    downloading = download({
-      url,
-      root: library.root,
-      tmp: data('downloads'),
-      jsRuntime: process.execPath,
-      onProgress: (percent) => send('download', percent),
-    });
-    try {
-      const result = await downloading.done;
-      await refresh();
-      return result;
-    } finally {
-      downloading = null;
-    }
+  download: (url) => runDownload(() => download({
+    url,
+    root: library.root,
+    tmp: data('downloads'),
+    jsRuntime: process.execPath,
+    onProgress: progress,
+  })),
+  /** O arquivo original que o artista liberou no SoundCloud. */
+  downloadOriginal: (id, title) => runDownload(async () => downloadFile({
+    url: await soundcloud.original(id),
+    title: String(title ?? ''),
+    root: library.root,
+    tmp: data('downloads'),
+    onProgress: progress,
+  })),
+  /** Lembra o que já foi baixado, para a tela Explorar marcar com um check. */
+  markDownloaded(keys) {
+    config.downloaded = remember(Array.isArray(config.downloaded) ? config.downloaded : [], keys);
+    config.save();
+  },
+  searchYoutube: (query) => searchYoutube(query),
+  /** Abre um site de download grátis numa janela do Kura e recolhe o arquivo que ele baixar. */
+  openGate(address, mark) {
+    openGate(gateUrl(address), String(mark ?? '').slice(0, 500));
+  },
+  /** Abre no navegador do sistema um link de compra ou de download grátis. */
+  openLink(address) {
+    const link = classifyLink(String(address ?? ''));
+    if (!link) throw new UserError(t('error.badAddress'));
+    return shell.openExternal(link.url);
   },
   cancelDownload: () => downloading?.cancel(),
   listDrives,
@@ -295,8 +369,9 @@ const methods = {
     await current?.abort().catch(() => {}); // o pendrive pode já ter saído
   },
   soundcloudUser: () => config.soundcloudUser,
-  async soundcloudLikes(user, next) {
-    const page = await soundcloudLikes(user, next);
+  async soundcloudList(user, source, next) {
+    if (source !== 'likes' && source !== 'uploads') throw new UserError(t('error.badAddress'));
+    const page = await soundcloud.list(user, source, next);
     if (!next) {
       config.soundcloudUser = parseUser(user);
       config.save();
@@ -417,7 +492,7 @@ ipcMain.handle('call', async (_event, method, args) => {
 // ---- Protocolo app:// ----
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
-const CSP = "default-src 'self'; img-src 'self' data: https://*.sndcdn.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'";
+const CSP = "default-src 'self'; img-src 'self' data: https://*.sndcdn.com https://i.ytimg.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'";
 
 // A Essentia (WASM) precisa de "eval". A permissão vale só para o worker de análise, sem rede.
 const WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src data:";

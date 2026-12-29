@@ -1,8 +1,11 @@
 // Baixa do YouTube e do SoundCloud com o yt-dlp instalado no computador.
 import { spawn } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { t } from '../shared/i18n/index.js';
 import { moveFile, UserError } from './library.js';
 
@@ -120,4 +123,122 @@ export function download({ url, root, tmp, jsRuntime, onProgress }) {
   };
 
   return { done: run(), cancel };
+}
+
+const AUDIO_EXTENSIONS = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/flac': 'flac', 'audio/x-flac': 'flac', 'audio/aiff': 'aiff', 'audio/x-aiff': 'aiff', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/ogg': 'ogg' };
+
+/** Nome do arquivo que o servidor indicou, sem pastas nem caracteres que o Windows não aceita. */
+export function fileName(headers, title) {
+  const disposition = headers.get('content-disposition') ?? '';
+  const encoded = disposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i)?.[1];
+  let name = '';
+  try {
+    name = encoded ? decodeURIComponent(encoded) : disposition.match(/filename\s*=\s*"?([^";]+)"?/i)?.[1] ?? '';
+  } catch {
+    name = '';
+  }
+  const clean = (text) => text.replace(/\\/g, '/').split('/').pop().replace(/[<>:"|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '').trim().slice(0, 180);
+  name = clean(name);
+  if (name && path.extname(name)) return name;
+  const type = (headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+  return `${name || clean(title) || 'soundcloud'}.${AUDIO_EXTENSIONS[type] ?? 'mp3'}`;
+}
+
+/**
+ * Baixa um arquivo de áudio direto (o original que o artista liberou), sem converter.
+ * Segue o mesmo caminho do `download`: pasta temporária e depois `root`, sem sobrescrever nada.
+ */
+export function downloadFile({ url, title, root, tmp, onProgress, fetcher = fetch }) {
+  const abort = new AbortController();
+  const cancel = () => abort.abort();
+
+  const run = async () => {
+    const address = new URL(url);
+    if (address.protocol !== 'https:' || !/(^|\.)(sndcdn|soundcloud)\.com$/i.test(address.hostname)) throw new UserError(t('error.badAddress'));
+    await fs.mkdir(tmp, { recursive: true });
+    const dir = await fs.mkdtemp(path.join(tmp, 'd-'));
+    try {
+      let response;
+      try {
+        response = await fetcher(address, { signal: abort.signal });
+      } catch (err) {
+        if (abort.signal.aborted) throw new UserError(t('error.downloadCancelled'));
+        throw new UserError(t('error.downloadFailed', { reason: err.message }));
+      }
+      if (!response.ok || !response.body) throw new UserError(t('error.downloadFailed', { reason: `HTTP ${response.status}` }));
+      const name = fileName(response.headers, title);
+      const total = Number(response.headers.get('content-length')) || 0;
+      let received = 0;
+      const count = new Transform({
+        transform(chunk, _enc, done) {
+          received += chunk.length;
+          if (total) onProgress?.(Math.min(100, (received / total) * 100));
+          done(null, chunk);
+        },
+      });
+      try {
+        await pipeline(Readable.fromWeb(response.body), count, createWriteStream(path.join(dir, name)), { signal: abort.signal });
+      } catch (err) {
+        if (abort.signal.aborted) throw new UserError(t('error.downloadCancelled'));
+        throw new UserError(t('error.downloadFailed', { reason: err.message }));
+      }
+      try {
+        await moveFile(path.join(dir, name), path.join(root, name));
+        return { added: [name], skipped: [] };
+      } catch (err) {
+        if (!(err instanceof UserError)) throw err;
+        return { added: [], skipped: [name] };
+      }
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  };
+
+  return { done: run(), cancel };
+}
+
+/** Lê a saída de `yt-dlp --flat-playlist --dump-json`: um JSON por linha. */
+export function parseSearch(stdout) {
+  const results = [];
+  for (const line of String(stdout).split('\n')) {
+    let item;
+    try {
+      item = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!/^[\w-]{11}$/.test(item?.id ?? '')) continue;
+    results.push({
+      id: item.id,
+      title: String(item.title ?? ''),
+      channel: String(item.channel ?? item.uploader ?? ''),
+      duration: Math.round(Number(item.duration) || 0),
+      thumb: String(item.thumbnails?.at(-1)?.url ?? ''),
+      url: `https://www.youtube.com/watch?v=${item.id}`,
+    });
+  }
+  return results;
+}
+
+/** Procura no YouTube pelo yt-dlp, sem baixar nada. */
+export async function searchYoutube(query, count = 8) {
+  const text = String(query ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!text) throw new UserError(t('error.badLink'));
+  const program = await findProgram('yt-dlp');
+  if (!program) throw new UserError(t('error.install', { programs: 'yt-dlp' }));
+  return new Promise((resolve, reject) => {
+    // "ytsearchN:" vem na frente, então o texto nunca é lido como opção.
+    const child = spawn(program, ['--ignore-config', '--flat-playlist', '--dump-json', '--no-warnings', `ytsearch${count}:${text}`], { windowsHide: true, timeout: 40000 });
+    let out = '';
+    let error = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk) => { out += chunk; });
+    child.stderr.setEncoding('utf8').on('data', (chunk) => { error = (error + chunk).slice(-4000); });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      const results = parseSearch(out);
+      if (results.length || !code) return resolve(results);
+      const reason = error.split('\n').filter((l) => l.startsWith('ERROR:')).pop()?.slice(7).trim();
+      reject(new UserError(t('error.downloadFailed', { reason: reason ?? t('error.ytdlpCode', { code: String(code) }) })));
+    });
+  });
 }
