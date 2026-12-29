@@ -66,6 +66,8 @@ export default {
   'list.key': 'Key',
   'list.folder': 'Folder',
   'list.type': 'Type',
+  'list.columns': 'Columns',
+  'list.bitrate': 'Bitrate',
   'list.time': 'Time',
   'list.showName': 'Show the scale name',
   'list.showCamelot': 'Show the Camelot code',

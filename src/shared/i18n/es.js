@@ -66,6 +66,8 @@ export default {
   'list.key': 'Tono',
   'list.folder': 'Carpeta',
   'list.type': 'Tipo',
+  'list.columns': 'Columnas',
+  'list.bitrate': 'Bitrate',
   'list.time': 'Duración',
   'list.showName': 'Mostrar el nombre de la escala',
   'list.showCamelot': 'Mostrar el código Camelot',

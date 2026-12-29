@@ -70,3 +70,12 @@ test('quem já usava o app vê a pergunta sem perder as preferências', async (t
   assert.equal(startLanguage(config, 'pt-BR').ask, true);
   assert.deepEqual([config.root, config.volume, config.keyNotation, config.theme], ['D:/Músicas', 0.4, 'name', '']);
 });
+
+test('colunas ocultas: só valem as que existem, e o bitrate começa oculto', async () => {
+  const { cleanHidden, DEFAULT_HIDDEN, HIDEABLE } = await import('../src/shared/columns.js');
+  assert.deepEqual(DEFAULT_HIDDEN, ['bitrate']);
+  assert.deepEqual(cleanHidden(undefined), ['bitrate']);
+  assert.deepEqual(cleanHidden([]), []);
+  assert.deepEqual(cleanHidden(['folder', 'title', 'duration', 'x', 'folder', 'bpm']), ['bpm', 'folder']);
+  assert.ok(!HIDEABLE.includes('title') && !HIDEABLE.includes('duration'));
+});

@@ -66,6 +66,8 @@ export default {
   'list.key': 'Tom',
   'list.folder': 'Pasta',
   'list.type': 'Tipo',
+  'list.columns': 'Colunas',
+  'list.bitrate': 'Bitrate',
   'list.time': 'Tempo',
   'list.showName': 'Mostrar o nome da escala',
   'list.showCamelot': 'Mostrar o código Camelot',

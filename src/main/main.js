@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { camelot } from '../renderer/lib/camelot.js';
 import { isLanguage, setLanguage, t } from '../shared/i18n/index.js';
+import { cleanHidden } from '../shared/columns.js';
 import { loadConfig, startLanguage } from './config.js';
 import { download } from './download.js';
 import { ejectDrive, listDrives } from './drives.js';
@@ -222,7 +223,7 @@ const methods = {
     loadMeta();
     const { language } = startLanguage(config, app.getLocale());
     return {
-      ...library.snapshot(), volume: config.volume, sort: config.sort, keyNotation: config.keyNotation,
+      ...library.snapshot(), volume: config.volume, sort: config.sort, keyNotation: config.keyNotation, hiddenColumns: cleanHidden(config.hiddenColumns),
       language, askLanguage, version: app.getVersion(), theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
     };
   },
@@ -237,6 +238,7 @@ const methods = {
       nativeTheme.themeSource = value;
     }
     if (key === 'keyNotation' && (value === 'camelot' || value === 'name')) config.keyNotation = value;
+    if (key === 'hiddenColumns') config.hiddenColumns = cleanHidden(value);
     if (key === 'volume' && Number.isFinite(value)) config.volume = Math.min(1, Math.max(0, value));
     if (key === 'sort' && typeof value?.key === 'string') config.sort = { key: value.key, dir: value.dir === -1 ? -1 : 1 };
     config.save();

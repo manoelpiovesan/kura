@@ -10,11 +10,11 @@ export type Track = {
   analyzed: boolean
   customTitle: string; customArtist: string
 }
-export type Meta = { title: string; artist: string; album: string; duration: number }
+export type Meta = { title: string; artist: string; album: string; duration: number; bitrate: number }
 export type Sort = { key: SortKey; dir: 1 | -1 }
 export type Like = { id: number; title: string; artist: string; duration: number; thumb: string; url: string; preview: boolean }
 export type KeyNotation = "camelot" | "name"
-export type SortKey = "title" | "energy" | "tags" | "folder" | "ext" | "duration" | "bpm" | "key"
+export type SortKey = "title" | "energy" | "tags" | "folder" | "ext" | "duration" | "bpm" | "key" | "bitrate"
 export type Snapshot = { root: string; missing: boolean; folders: string[]; tracks: Track[] }
 export type MoveResult = { moved: number; failed: { file: string; reason: string }[] }
 
@@ -32,8 +32,8 @@ export type Plan = {
 }
 
 type Api = {
-  init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation; language: Language; askLanguage: boolean; version: string; theme: Theme }
-  setPreference(key: "volume" | "sort" | "keyNotation" | "language" | "theme", value: number | Sort | KeyNotation | Language | Theme): void
+  init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation; hiddenColumns: string[]; language: Language; askLanguage: boolean; version: string; theme: Theme }
+  setPreference(key: "volume" | "sort" | "keyNotation" | "hiddenColumns" | "language" | "theme", value: number | string[] | Sort | KeyNotation | Language | Theme): void
   resetData(): void
   setEnergy(ids: number[], energy: number): Track[]
   setAnalysis(id: number, grid: Grid & { manual?: boolean; replace?: boolean }): Track[]
