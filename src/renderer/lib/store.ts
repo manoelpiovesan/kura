@@ -1,9 +1,10 @@
 import { create } from "zustand"
 import { toast } from "sonner"
 
-import { call, type Meta, type MoveResult, type Snapshot, type Sort, type KeyNotation, type SortKey, type Track } from "./api"
+import { call, type Meta, type MoveResult, type Snapshot, type Sort, type KeyNotation, type SortKey, type Theme, type Track } from "./api"
 import { camelot } from "./camelot"
-import { compare, fold, parentOf, plural } from "./format"
+import { compare, fold, parentOf } from "./format"
+import { setLanguage, t as tr, type Language } from "./i18n"
 
 export const ALL = "*" // todas as músicas
 export const LOOSE = "." // só as que estão fora de qualquer pasta
@@ -26,6 +27,10 @@ type State = {
   picker: Picker | null; sheet: Sheet | null
   /** Música aberta no modal de edição. */
   editing: number | null
+  language: Language; theme: Theme
+  /** Primeira abertura: a pergunta do idioma está na tela. */
+  askLanguage: boolean
+  settings: boolean
 }
 
 export const useStore = create<State>(() => ({
@@ -37,6 +42,7 @@ export const useStore = create<State>(() => ({
   keyNotation: "camelot",
   picked: new Set(), anchor: null, focus: null,
   picker: null, sheet: null, editing: null,
+  language: "pt", theme: "light", askLanguage: false, settings: false,
 }))
 
 const get = useStore.getState
@@ -64,7 +70,7 @@ function memo<R>(deps: (s: State) => unknown[], fn: (s: State) => R) {
 
 // ---- Derivados ----
 
-export const selectTags = memo((s) => [s.tracks], (s) => {
+export const selectTags = memo((s) => [s.tracks, s.language], (s) => {
   const tags = new Set<string>()
   for (const t of s.tracks.values()) for (const tag of t.tags) tags.add(tag)
   return [...tags].sort(compare)
@@ -94,7 +100,7 @@ const SORTS: Record<SortKey, (a: Item, b: Item) => number> = {
 }
 
 export const selectList = memo(
-  (s) => [s.tracks, s.view, s.query, s.energies, s.tags, s.anyTag, s.untagged, s.sort],
+  (s) => [s.tracks, s.view, s.query, s.energies, s.tags, s.anyTag, s.untagged, s.sort, s.language],
   (s) => {
     const terms = fold(s.query).split(/\s+/).filter(Boolean)
     const tags = [...s.tags]
@@ -117,7 +123,7 @@ export const selectPicked = memo((s) => [s.picked, selectList(s)], (s) => select
 export const isFiltered = (s: State) => Boolean(s.query.trim() || s.energies.size || s.tags.size || s.untagged)
 
 export const folderName = (path: string) =>
-  path === ALL ? "Todas as músicas" : path === LOOSE || path === "" ? "Sem pasta" : path.split("/").pop()!
+  path === ALL ? tr("folder.all") : path === LOOSE || path === "" ? tr("folder.loose") : path.split("/").pop()!
 
 // ---- Entrada de dados ----
 
@@ -165,6 +171,25 @@ export function patch(views: Track[]) {
   set({ tracks, ...keepTags(tracks) })
 }
 
+// ---- Configurações ----
+
+export function applyLanguage(language: Language) {
+  setLanguage(language)
+  document.documentElement.lang = language
+  set({ language })
+}
+
+/** Aplica na hora e guarda no processo principal. */
+export function chooseLanguage(language: Language) {
+  applyLanguage(language)
+  void call("setPreference", "language", language)
+}
+
+export function chooseTheme(theme: Theme) {
+  set({ theme })
+  void call("setPreference", "theme", theme)
+}
+
 // ---- Ações ----
 
 const attempt = <A extends unknown[]>(fn: (...args: A) => Promise<unknown>) => async (...args: A) => {
@@ -186,21 +211,21 @@ export const toggleTag = attempt(async (ids: number[], name: string) => {
 
 export const undo = attempt(async () => {
   const r = await call("undo")
-  if (!r) toast("Nada para desfazer")
+  if (!r) toast(tr("store.nothingToUndo"))
   else if (r.failed.length) toast.error(`${r.failed[0].file}: ${r.failed[0].reason}`)
-  else toast("Desfeito")
+  else toast(tr("store.undone"))
 })
-const undoAction = { duration: 8000, action: { label: "Desfazer", onClick: () => void undo() } }
+const undoAction = () => ({ duration: 8000, action: { label: tr("common.undo"), onClick: () => void undo() } })
 
 function reportMove({ moved, failed }: MoveResult, folder: string) {
   if (failed.length) {
     const [first] = failed
-    toast.error(failed.length > 1 ? `${failed.length} músicas não foram movidas` : `“${first.file}” não foi movida`, {
+    toast.error(failed.length > 1 ? tr("store.notMovedMany", { n: failed.length }) : tr("store.notMovedOne", { file: first.file }), {
       description: failed.length > 1 ? `${first.file}: ${first.reason}` : first.reason,
-      ...(moved ? undoAction : {}),
+      ...(moved ? undoAction() : {}),
     })
   } else if (moved) {
-    toast(`${plural(moved, "música movida", "músicas movidas")} para ${folder ? `“${folderName(folder)}”` : "a pasta principal"}`, undoAction)
+    toast(tr("store.moved", { n: moved, folder: folder ? `“${folderName(folder)}”` : tr("store.mainFolder") }), undoAction())
   }
 }
 
@@ -214,7 +239,7 @@ export const moveToNewFolder = attempt(async (ids: number[], name: string) => {
 export const moveFolder = attempt(async (path: string, parent: string) => {
   const to = await call("moveFolder", path, { parent })
   followFolder(path, to)
-  toast(`Pasta “${folderName(to)}” movida`, undoAction)
+  toast(tr("store.folderMoved", { name: folderName(to) }), undoAction())
 })
 
 /** Mantém a pasta selecionada e aberta depois de renomear ou mover. */
@@ -228,8 +253,8 @@ function followFolder(from: string, to: string) {
 export function newFolder(parent: string) {
   set({
     sheet: {
-      title: "Nova pasta", text: parent ? `Dentro de “${folderName(parent)}”` : "Na pasta principal",
-      value: "", placeholder: "Nome da pasta", action: "Criar",
+      title: tr("store.newFolderTitle"), text: parent ? tr("store.inside", { name: folderName(parent) }) : tr("store.atRoot"),
+      value: "", placeholder: tr("store.folderName"), action: tr("common.create"),
       submit: async (name) => {
         const view = await call("createFolder", parent, name)
         const open = new Set(get().open)
@@ -244,16 +269,16 @@ export const newFolderHere = () => newFolder(get().view === ALL || get().view ==
 
 export const renameFolder = (path: string) => set({
   sheet: {
-    title: "Renomear pasta", value: folderName(path), action: "Renomear",
+    title: tr("store.renameFolder"), value: folderName(path), action: tr("common.rename"),
     submit: async (name) => followFolder(path, await call("moveFolder", path, { name })),
   },
 })
 
 export const renameTag = (tag: string) => set({
   sheet: {
-    title: "Renomear tag", value: tag, action: "Renomear",
+    title: tr("store.renameTag"), value: tag, action: tr("common.rename"),
     submit: (name) => {
-      if (!name.trim()) throw new Error("Digite um nome.")
+      if (!name.trim()) throw new Error(tr("store.typeName"))
       return call("renameTag", tag, name)
     },
   },
@@ -261,7 +286,7 @@ export const renameTag = (tag: string) => set({
 
 export const removeTag = (tag: string) => set({
   sheet: {
-    title: `Remover a tag “${tag}”?`, text: "Ela sai de todas as músicas. Os arquivos não são alterados.", action: "Remover",
+    title: tr("store.removeTag", { tag }), text: tr("store.removeTagText"), action: tr("common.remove"),
     submit: () => call("renameTag", tag, ""),
   },
 })

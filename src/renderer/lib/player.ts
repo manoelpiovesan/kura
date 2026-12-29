@@ -3,6 +3,7 @@ import { toast } from "sonner"
 
 import { analyzeTracks, canAnalyze } from "./analyzer"
 import { call } from "./api"
+import { t as tr } from "./i18n"
 import { clearFilters, LOOSE, pick, selectList, selectPicked, set, useStore } from "./store"
 import { decodePeaks } from "./waveform"
 
@@ -104,8 +105,8 @@ audio.addEventListener("error", () => {
   const t = track(usePlayer.getState().id)
   if (!t || !audio.hasAttribute("src")) return
   usePlayer.setState({ playing: false })
-  toast.error(`Não foi possível tocar “${t.title}”`, {
-    description: `O arquivo pode ter sido removido, ou o formato ${t.ext.toUpperCase()} não é suportado.`,
+  toast.error(tr("player.failed", { title: t.title }), {
+    description: tr("player.failedHint", { format: t.ext.toUpperCase() }),
   })
 })
 

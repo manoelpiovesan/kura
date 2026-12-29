@@ -50,6 +50,7 @@
     },
     "files": [
       "src/main/**",
+      "src/shared/**",
       "src/preload.cjs",
       "src/renderer/lib/camelot.js",
       "NOTICE.md",
@@ -59,7 +60,8 @@
     ],
     "electronLanguages": [
       "pt-BR",
-      "en-US"
+      "en-US",
+      "es"
     ],
     "artifactName": "kura-${version}-${arch}.${ext}",
     "icon": "build/icon.png",

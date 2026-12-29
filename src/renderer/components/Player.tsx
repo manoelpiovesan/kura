@@ -3,7 +3,8 @@ import { MusicIcon, PauseIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, Volume2I
 
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
-import { time } from "@/lib/format"
+import { decimal, time } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import { audio, setVolume, showCurrent, skip, togglePlay, usePlayer } from "@/lib/player"
 import { folderName, setEnergy, useStore } from "@/lib/store"
 import { keyLabel } from "@/lib/camelot"
@@ -72,7 +73,7 @@ function Seekbar({ duration }: { duration: number }) {
   return (
     <div className="grid grid-cols-[46px_minmax(0,1fr)_46px] items-center gap-2 text-[11.5px] text-muted-foreground tabular-nums">
       <span ref={elapsed}>0:00</span>
-      <canvas ref={canvas} id="waveform" tabIndex={0} role="slider" aria-label="Posição na música" aria-valuemin={0} className="block h-[72px] w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+      <canvas ref={canvas} id="waveform" tabIndex={0} role="slider" aria-label={t("player.position")} aria-valuemin={0} className="block h-[72px] w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring" />
       <span ref={total} className="text-right">0:00</span>
     </div>
   )
@@ -87,30 +88,30 @@ export function Player() {
   const where = track && [track.artist, folderName(track.folder)].filter(Boolean).join(" · ")
 
   return (
-    <section aria-label="Player" className="col-span-2 grid gap-2 border-t bg-sidebar px-[18px] pt-[11px] pb-3">
+    <section aria-label={t("player.label")} className="col-span-2 grid gap-2 border-t bg-sidebar px-[18px] pt-[11px] pb-3">
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-5">
         <div className="flex min-w-0 items-center gap-3">
           <div className="grid size-[42px] shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
             {track ? <Cover key={track.id} id={track.id} /> : <MusicIcon className="size-4" />}
           </div>
           <div className="min-w-0">
-            <div className="truncate font-semibold" data-testid="now">{track?.title ?? "Nada tocando"}</div>
+            <div className="truncate font-semibold" data-testid="now">{track?.title ?? t("player.nothing")}</div>
             {track
-              ? <button type="button" title="Mostrar na lista" onClick={showCurrent} className="block max-w-full truncate text-xs text-muted-foreground hover:underline">{where}</button>
-              : <div className="truncate text-xs text-muted-foreground">Dê dois cliques em uma música</div>}
+              ? <button type="button" title={t("player.show")} onClick={showCurrent} className="block max-w-full truncate text-xs text-muted-foreground hover:underline">{where}</button>
+              : <div className="truncate text-xs text-muted-foreground">{t("player.hint")}</div>}
           </div>
         </div>
         <div className="flex items-center gap-2.5">
-          <Button variant="ghost" size="icon" aria-label="Anterior" title="Anterior" onClick={() => skip(-1)}><SkipBackIcon className="fill-current" /></Button>
-          <Button size="icon" className="size-10 rounded-full" aria-label={playing ? "Pausar" : "Tocar"} title="Tocar ou pausar (espaço)" onClick={togglePlay}>
+          <Button variant="ghost" size="icon" aria-label={t("player.previous")} title={t("player.previous")} onClick={() => skip(-1)}><SkipBackIcon className="fill-current" /></Button>
+          <Button size="icon" className="size-10 rounded-full" aria-label={t(playing ? "common.pause" : "common.play")} title={t("player.toggle")} onClick={togglePlay}>
             {playing ? <PauseIcon className="size-[18px] fill-current" /> : <PlayIcon className="size-[18px] translate-x-px fill-current" />}
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Próxima" title="Próxima" onClick={() => skip(1)}><SkipForwardIcon className="fill-current" /></Button>
+          <Button variant="ghost" size="icon" aria-label={t("player.next")} title={t("player.next")} onClick={() => skip(1)}><SkipForwardIcon className="fill-current" /></Button>
         </div>
         <div className="flex min-w-0 items-center justify-end gap-4">
           {track && (
-            <Button variant={showGrid ? "secondary" : "ghost"} size="sm" aria-pressed={showGrid} title="Conferir BPM e grade" className="shrink-0 tabular-nums" onClick={() => setShowGrid(!showGrid)}>
-              {track.bpm ? `${Math.round(track.bpm * 10) / 10} BPM` : "Grade"}{track.key && ` · ${keyLabel(track.key, notation)}`}
+            <Button variant={showGrid ? "secondary" : "ghost"} size="sm" aria-pressed={showGrid} title={t("player.checkGrid")} className="shrink-0 tabular-nums" onClick={() => setShowGrid(!showGrid)}>
+              {track.bpm ? `${decimal(track.bpm)} BPM` : t("grid.name")}{track.key && ` · ${keyLabel(track.key, notation)}`}
             </Button>
           )}
           {track && <Tags track={track} focusable />}
@@ -119,7 +120,7 @@ export function Player() {
             <VolumeIcon className="size-4" />
             <div className="w-20">
               <Slider
-                aria-label="Volume" min={0} max={1} step={0.01} value={[volume]}
+                aria-label={t("player.volume")} min={0} max={1} step={0.01} value={[volume]}
                 onValueChange={(v) => setVolume(Array.isArray(v) ? v[0] : v)} onValueCommitted={(v) => setVolume(Array.isArray(v) ? v[0] : v, true)}
               />
             </div>

@@ -6,7 +6,8 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator,
 import { analyzeTracks } from "@/lib/analyzer"
 import type { SortKey } from "@/lib/api"
 import { keyLabel } from "@/lib/camelot"
-import { time } from "@/lib/format"
+import { decimal, time } from "@/lib/format"
+import { t as tr, type Key } from "@/lib/i18n"
 import { play, togglePlay, usePlayer } from "@/lib/player"
 import { ALL, endDrag, folderName, isFiltered, LOOSE, pick, reveal, selectList, selectPicked, set, setEnergy, sortBy, toggleKeyNotation, startDrag, useStore, type Item } from "@/lib/store"
 import { EnergyControl } from "./Energy"
@@ -15,7 +16,8 @@ import { Tags } from "./Tags"
 const ROW = 50
 const OVERSCAN = 4
 
-const COLUMNS: [SortKey, string][] = [["title", "Título"], ["energy", "Energia"], ["tags", "Tags"], ["bpm", "BPM"], ["key", "Tom"], ["folder", "Pasta"], ["ext", "Tipo"], ["duration", "Tempo"]]
+// "BPM" não se traduz.
+const COLUMNS: [SortKey, Key | null][] = [["title", "list.title"], ["energy", "common.energy"], ["tags", "common.tags"], ["bpm", null], ["key", "list.key"], ["folder", "list.folder"], ["ext", "list.type"], ["duration", "list.time"]]
 
 /** O título alterna entre Camelot e nome da escala; a seta ao lado ordena. */
 function KeyColumn() {
@@ -25,8 +27,8 @@ function KeyColumn() {
   const Arrow = !sorted ? ArrowUpDownIcon : sort.dir > 0 ? ArrowUpIcon : ArrowDownIcon
   return (
     <div className={cn("flex h-full items-center gap-1 whitespace-nowrap", sorted && "font-medium text-foreground")}>
-      <button type="button" className="h-full hover:text-foreground" title={notation === "camelot" ? "Mostrar o nome da escala" : "Mostrar o código Camelot"} onClick={toggleKeyNotation}>Tom</button>
-      <button type="button" className={cn("grid h-full place-items-center hover:text-foreground", !sorted && "opacity-50")} title="Ordenar por tom" aria-label="Ordenar por tom" onClick={() => sortBy("key")}><Arrow className="size-3" /></button>
+      <button type="button" className="h-full hover:text-foreground" title={tr(notation === "camelot" ? "list.showName" : "list.showCamelot")} onClick={toggleKeyNotation}>{tr("list.key")}</button>
+      <button type="button" className={cn("grid h-full place-items-center hover:text-foreground", !sorted && "opacity-50")} title={tr("list.sortKey")} aria-label={tr("list.sortKey")} onClick={() => sortBy("key")}><Arrow className="size-3" /></button>
     </div>
   )
 }
@@ -37,9 +39,9 @@ function Columns() {
   return (
     <div className="track-grid mx-3 h-7 shrink-0 border-b pr-3.5 pl-2.5 text-[11.5px] text-muted-foreground">
       <span />
-      {COLUMNS.map(([key, label]) => key === "key" ? <KeyColumn key={key} /> : (
+      {COLUMNS.map(([key, name]) => [key, name ? tr(name) : "BPM"] as const).map(([key, label]) => key === "key" ? <KeyColumn key={key} /> : (
         <button
-          key={key} type="button" title={`Ordenar por ${label.toLowerCase()}`} onClick={() => sortBy(key)}
+          key={key} type="button" title={tr("list.sortBy", { column: key === "bpm" ? label : label.toLowerCase() })} onClick={() => sortBy(key)}
           className={cn("flex h-full items-center gap-0.5 whitespace-nowrap hover:text-foreground", key === "duration" && "justify-end", sort.key === key && "font-medium text-foreground")}
         >
           {label}{sort.key === key && <Arrow className="size-3" />}
@@ -79,7 +81,7 @@ const Row = memo(function Row({ track, top, selected, state }: { track: Item; to
       style={{ top, height: ROW }}
     >
       <button
-        type="button" tabIndex={-1} aria-label={state === "playing" ? "Pausar" : "Tocar"} onClick={() => (state ? togglePlay() : play(track.id))}
+        type="button" tabIndex={-1} aria-label={tr(state === "playing" ? "common.pause" : "common.play")} onClick={() => (state ? togglePlay() : play(track.id))}
         className={cn("grid size-[30px] place-items-center rounded-full text-muted-foreground hover:bg-primary hover:text-primary-foreground", state && "text-primary")}
       >
         <Cue className="size-3.5 fill-current" />
@@ -93,7 +95,7 @@ const Row = memo(function Row({ track, top, selected, state }: { track: Item; to
       </div>
       <EnergyControl level={track.energy} onChange={(v) => void setEnergy([track.id], v)} />
       <Tags track={track} />
-      <div className="text-xs tabular-nums">{track.bpm ? Math.round(track.bpm * 10) / 10 : ""}</div>
+      <div className="text-xs tabular-nums">{track.bpm ? decimal(track.bpm) : ""}</div>
       <div className="truncate text-xs text-muted-foreground">{keyLabel(track.key, notation)}</div>
       <div className="truncate text-xs text-muted-foreground" title={track.folder}>{track.folder ? folderName(track.folder) : "—"}</div>
       <div className="text-[11px] text-muted-foreground">{track.ext.toUpperCase()}</div>
@@ -105,11 +107,11 @@ const Row = memo(function Row({ track, top, selected, state }: { track: Item; to
 function Empty() {
   const s = useStore()
   if (!s.ready) return null
-  const [head, text] = s.missing ? ["Pasta não encontrada", s.root]
-    : isFiltered(s) ? ["Nenhuma música com esses filtros", "Remova um filtro ou mude a busca."]
-      : s.view === ALL ? ["Nenhuma música aqui", `Coloque arquivos em ${s.root}`]
-        : s.view === LOOSE ? ["Tudo organizado", "Nenhuma música fora das pastas."]
-          : ["Pasta vazia", "Arraste músicas para cá pela barra lateral."]
+  const [head, text] = s.missing ? [tr("list.missing"), s.root]
+    : isFiltered(s) ? [tr("list.noMatch"), tr("list.noMatchHint")]
+      : s.view === ALL ? [tr("list.none"), tr("list.noneHint", { root: s.root })]
+        : s.view === LOOSE ? [tr("list.tidy"), tr("list.tidyHint")]
+          : [tr("list.emptyFolder"), tr("list.emptyFolderHint")]
   return (
     <div className="absolute inset-0 grid place-content-center justify-items-center gap-1 text-center text-muted-foreground">
       <strong className="text-[15px] font-semibold text-foreground">{head}</strong>
@@ -175,7 +177,7 @@ export function TrackList() {
       <ContextMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <ContextMenuTrigger
           render={<div ref={box} id="list" />}
-          role="listbox" aria-multiselectable tabIndex={0} aria-label="Músicas" aria-activedescendant={focus === null ? undefined : `t${focus}`}
+          role="listbox" aria-multiselectable tabIndex={0} aria-label={tr("list.label")} aria-activedescendant={focus === null ? undefined : `t${focus}`}
           className="relative min-h-0 flex-1 overflow-y-auto px-3 outline-none"
           onScroll={measure}
           onMouseDown={(e) => {
@@ -204,7 +206,7 @@ export function TrackList() {
             const track = list.find((t) => t.id === idAt(e.target))
             if (!track) return
             const ids = picked.has(track.id) ? selectPicked(useStore.getState()) : [track.id]
-            startDrag(e, { ids }, ids.length > 1 ? `${ids.length} músicas` : track.title)
+            startDrag(e, { ids }, ids.length > 1 ? tr("count.tracks", { n: ids.length }) : track.title)
           }}
           onDragEnd={endDrag}
         >
@@ -217,17 +219,17 @@ export function TrackList() {
         </ContextMenuTrigger>
         <ContextMenuContent className="w-64">
           <div className="flex items-center justify-between px-1.5 py-1 text-sm">
-            Energia
+            {tr("common.energy")}
             <EnergyControl level={level} onChange={(v) => { setMenuOpen(false); void setEnergy(chosen.map((t) => t.id), v) }} />
           </div>
           <ContextMenuSeparator />
-          <ContextMenuItem onClick={() => focus !== null && play(focus)}>Tocar<ContextMenuShortcut>Enter</ContextMenuShortcut></ContextMenuItem>
-          <ContextMenuItem disabled={chosen.length !== 1} onClick={() => set({ editing: chosen[0].id })}>Editar dados…</ContextMenuItem>
-          <ContextMenuItem onClick={() => openPicker("tags")}>Tags…<ContextMenuShortcut>T</ContextMenuShortcut></ContextMenuItem>
-          <ContextMenuItem onClick={() => openPicker("folder")}>Mover para…<ContextMenuShortcut>M</ContextMenuShortcut></ContextMenuItem>
-          <ContextMenuItem onClick={() => analyzeTracks(chosen.map((t) => t.id))}>Analisar BPM, grade e tom</ContextMenuItem>
+          <ContextMenuItem onClick={() => focus !== null && play(focus)}>{tr("common.play")}<ContextMenuShortcut>Enter</ContextMenuShortcut></ContextMenuItem>
+          <ContextMenuItem disabled={chosen.length !== 1} onClick={() => set({ editing: chosen[0].id })}>{tr("list.edit")}</ContextMenuItem>
+          <ContextMenuItem onClick={() => openPicker("tags")}>{tr("list.tagsMenu")}<ContextMenuShortcut>T</ContextMenuShortcut></ContextMenuItem>
+          <ContextMenuItem onClick={() => openPicker("folder")}>{tr("list.moveMenu")}<ContextMenuShortcut>M</ContextMenuShortcut></ContextMenuItem>
+          <ContextMenuItem onClick={() => analyzeTracks(chosen.map((t) => t.id))}>{tr("list.analyze")}</ContextMenuItem>
           <ContextMenuSeparator />
-          <ContextMenuItem onClick={() => focus !== null && void reveal({ track: focus })}>Mostrar no gerenciador de arquivos</ContextMenuItem>
+          <ContextMenuItem onClick={() => focus !== null && void reveal({ track: focus })}>{tr("list.reveal")}</ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
     </>

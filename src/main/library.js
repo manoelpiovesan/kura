@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import { constants as FS } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { t as tr } from '../shared/i18n/index.js';
 
 export const AUDIO_EXTENSIONS = new Set([
   'mp3', 'wav', 'flac', 'aif', 'aiff', 'aifc', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'wma',
@@ -50,7 +51,7 @@ async function fullHash(file) {
 
 /** Move sem sobrescrever. Entre discos diferentes: copia, confere byte a byte e só então remove a origem. */
 export async function moveFile(from, to, rename = fs.rename) {
-  if (await exists(to)) throw new UserError(`Já existe “${path.basename(to)}” no destino.`);
+  if (await exists(to)) throw new UserError(tr('error.exists', { name: path.basename(to) }));
   try {
     await rename(from, to);
   } catch (err) {
@@ -58,7 +59,7 @@ export async function moveFile(from, to, rename = fs.rename) {
     const { atime, mtime } = await fs.stat(from);
     await fs.copyFile(from, to, FS.COPYFILE_EXCL);
     try {
-      if ((await fullHash(from)) !== (await fullHash(to))) throw new UserError('A cópia não ficou idêntica; o original foi mantido.');
+      if ((await fullHash(from)) !== (await fullHash(to))) throw new UserError(tr('error.copyMismatch'));
       await fs.utimes(to, atime, mtime);
     } catch (e) {
       await fs.rm(to, { force: true });
@@ -70,12 +71,12 @@ export async function moveFile(from, to, rename = fs.rename) {
 
 export function validateFolderName(raw) {
   const name = String(raw ?? '').trim();
-  if (!name) throw new UserError('Digite um nome para a pasta.');
+  if (!name) throw new UserError(tr('error.nameEmpty'));
   // Regras do Windows aplicadas nos dois sistemas, para a coleção continuar portátil.
-  if (/[<>:"/\\|?*\u0000-\u001f]/.test(name)) throw new UserError('O nome não pode ter \\ / : * ? " < > |');
-  if (/^\.|\.$/.test(name)) throw new UserError('O nome não pode começar nem terminar com ponto.');
-  if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(name)) throw new UserError('Esse nome é reservado pelo Windows.');
-  if (Buffer.byteLength(name) > 240) throw new UserError('O nome é longo demais.');
+  if (/[<>:"/\\|?*\u0000-\u001f]/.test(name)) throw new UserError(tr('error.nameChars'));
+  if (/^\.|\.$/.test(name)) throw new UserError(tr('error.nameDot'));
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(name)) throw new UserError(tr('error.nameReserved'));
+  if (Buffer.byteLength(name) > 240) throw new UserError(tr('error.nameLong'));
   return name;
 }
 
@@ -99,10 +100,10 @@ export function cleanTags(tags) {
 
 function describe(err) {
   if (err instanceof UserError) return err.message;
-  if (err.code === 'ENOENT') return 'O arquivo não existe mais nesse local.';
-  if (err.code === 'EACCES' || err.code === 'EPERM') return 'Sem permissão, ou o arquivo está em uso.';
-  if (err.code === 'EBUSY') return 'O arquivo está em uso por outro programa.';
-  if (err.code === 'ENOSPC') return 'Não há espaço em disco.';
+  if (err.code === 'ENOENT') return tr('error.gone');
+  if (err.code === 'EACCES' || err.code === 'EPERM') return tr('error.access');
+  if (err.code === 'EBUSY') return tr('error.inUse');
+  if (err.code === 'ENOSPC') return tr('error.diskFull');
   return err.message;
 }
 
@@ -132,12 +133,12 @@ export class Library {
 
   track(id) {
     const t = this.tracks.get(id);
-    if (!t) throw new UserError('Música não encontrada.');
+    if (!t) throw new UserError(tr('error.trackNotFound'));
     return t;
   }
 
   #folder(rel) {
-    if (!this.folders.has(rel)) throw new UserError('Pasta não encontrada.');
+    if (!this.folders.has(rel)) throw new UserError(tr('error.folderNotFound'));
     return rel;
   }
 
@@ -302,7 +303,7 @@ export class Library {
   }
 
   setEnergy(ids, energy) {
-    if (!Number.isInteger(energy) || energy < 0 || energy > 5) throw new UserError('Energia inválida.');
+    if (!Number.isInteger(energy) || energy < 0 || energy > 5) throw new UserError(tr('error.energy'));
     return this.annotate(ids, (a) => { a.energy = energy; });
   }
 
@@ -319,7 +320,7 @@ export class Library {
    */
   setAnalysis(id, { bpm, first, key, manual = false, replace = false }) {
     if (!(bpm === 0 || (bpm >= 30 && bpm <= 300)) || !Number.isFinite(first) || first < 0 || typeof key !== 'string') {
-      throw new UserError('Análise inválida. O BPM deve ficar entre 30 e 300.');
+      throw new UserError(tr('error.analysis'));
     }
     return this.annotate([id], (a) => {
       const keep = a.grid && isManual(a.grid) && !manual && !replace;
@@ -387,7 +388,7 @@ export class Library {
     return this.#exclusive(async () => {
       const name = validateFolderName(rawName);
       const rel = this.#folder(parent) ? `${parent}/${name}` : name;
-      if (await exists(this.abs(rel))) throw new UserError(`Já existe “${name}” nessa pasta.`);
+      if (await exists(this.abs(rel))) throw new UserError(tr('error.existsInFolder', { name }));
       await fs.mkdir(this.abs(rel)).catch((e) => { throw new UserError(describe(e)); });
       this.folders.add(rel);
       return rel;
@@ -435,7 +436,7 @@ export class Library {
   /** Renomeia ou move uma pasta inteira. */
   moveFolder(rel, { parent, name }) {
     return this.#exclusive(async () => {
-      if (!rel) throw new UserError('A pasta principal não pode ser movida.');
+      if (!rel) throw new UserError(tr('error.moveMain'));
       this.#folder(rel);
       const cut = rel.lastIndexOf('/');
       const newParent = parent === undefined ? rel.slice(0, Math.max(0, cut)) : this.#folder(parent);
@@ -449,15 +450,15 @@ export class Library {
   }
 
   async #relocate(from, to) {
-    if (`${to}/`.startsWith(`${from}/`)) throw new UserError('Não dá para mover uma pasta para dentro dela mesma.');
+    if (`${to}/`.startsWith(`${from}/`)) throw new UserError(tr('error.moveIntoSelf'));
     const absFrom = this.abs(from);
     const absTo = this.abs(to);
     // Mudar só maiúsculas/minúsculas no Windows aponta para a mesma pasta: isso é permitido.
     const [a, b] = await Promise.all([fs.stat(absFrom).catch(() => null), fs.stat(absTo).catch(() => null)]);
     const same = a && b && a.ino === b.ino && a.dev === b.dev && from.toLowerCase() === to.toLowerCase();
-    if (!same && (await exists(absTo))) throw new UserError(`Já existe “${to.split('/').pop()}” no destino.`);
+    if (!same && (await exists(absTo))) throw new UserError(tr('error.exists', { name: to.split('/').pop() }));
     await fs.rename(absFrom, absTo).catch((e) => {
-      throw new UserError(e.code === 'EXDEV' ? 'As pastas estão em discos diferentes. Mova as músicas em vez da pasta.' : describe(e));
+      throw new UserError(e.code === 'EXDEV' ? tr('error.otherDisk') : describe(e));
     });
 
     const swap = (p) => (p === from || p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);

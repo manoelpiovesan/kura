@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { call } from "@/lib/api"
 import { cleanName } from "@/lib/clean"
+import { t } from "@/lib/i18n"
 import { set, useStore, type Item } from "@/lib/store"
 
 const close = () => set({ editing: null })
@@ -29,7 +30,7 @@ function Form({ track }: { track: Item }) {
         name,
       })
       close()
-      toast.success("Música atualizada")
+      toast.success(t("edit.done"))
     } catch (err) {
       setError((err as Error).message)
     }
@@ -38,24 +39,24 @@ function Form({ track }: { track: Item }) {
   return (
     <form className="grid min-w-0 gap-3" onSubmit={(e) => { e.preventDefault(); void save() }}>
       <DialogHeader>
-        <DialogTitle>Editar música</DialogTitle>
-        <DialogDescription>Título e artista ficam só no Kura. O nome do arquivo muda também no computador. O áudio não é alterado.</DialogDescription>
+        <DialogTitle>{t("edit.title")}</DialogTitle>
+        <DialogDescription>{t("edit.text")}</DialogDescription>
       </DialogHeader>
-      <label className="grid gap-1 text-xs text-muted-foreground">Título<Input autoFocus className="text-foreground" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-      <label className="grid gap-1 text-xs text-muted-foreground">Artista<Input className="text-foreground" value={artist} onChange={(e) => setArtist(e.target.value)} /></label>
+      <label className="grid gap-1 text-xs text-muted-foreground">{t("edit.trackTitle")}<Input autoFocus className="text-foreground" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+      <label className="grid gap-1 text-xs text-muted-foreground">{t("edit.artist")}<Input className="text-foreground" value={artist} onChange={(e) => setArtist(e.target.value)} /></label>
       <label className="grid gap-1 text-xs text-muted-foreground">
-        Nome do arquivo (.{track.ext})
+        {t("edit.fileName", { ext: track.ext })}
         <Input className="text-foreground" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <DialogFooter>
         {dirty && (
           <Button type="button" variant="ghost" className="sm:mr-auto" onClick={() => { setTitle(cleanName(title)); setArtist(cleanName(artist)); setName(cleanName(name)) }}>
-            <SparklesIcon />Tirar “free download”
+            <SparklesIcon />{t("edit.clean")}
           </Button>
         )}
-        <Button type="button" variant="outline" onClick={close}>Cancelar</Button>
-        <Button type="submit" disabled={!name.trim()}>Salvar</Button>
+        <Button type="button" variant="outline" onClick={close}>{t("common.cancel")}</Button>
+        <Button type="submit" disabled={!name.trim()}>{t("common.save")}</Button>
       </DialogFooter>
     </form>
   )
