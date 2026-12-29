@@ -9,7 +9,7 @@ import { setLanguage, t as tr, type Language } from "./i18n"
 export const ALL = "*" // todas as músicas
 export const LOOSE = "." // só as que estão fora de qualquer pasta
 
-export type Item = Track & { title: string; artist: string; duration: number; search: string }
+export type Item = Track & { title: string; artist: string; duration: number; /** kbps; 0 enquanto desconhecido. */ bitrate: number; search: string }
 export type Picker = { kind: "tags" | "folder"; ids: number[]; anchor: { getBoundingClientRect(): DOMRect } }
 export type Sheet = {
   title: string; text?: string; value?: string; placeholder?: string; action: string
@@ -23,6 +23,8 @@ type State = {
   query: string; energies: Set<number>; tags: Set<string>; anyTag: boolean; untagged: boolean
   sort: Sort
   keyNotation: KeyNotation
+  /** Colunas da lista ocultadas pelo usuário. */
+  hidden: string[]
   picked: Set<number>; anchor: number | null; focus: number | null
   picker: Picker | null; sheet: Sheet | null
   /** Música aberta no modal de edição. */
@@ -30,6 +32,10 @@ type State = {
   language: Language; theme: Theme
   /** Primeira abertura: a pergunta do idioma está na tela. */
   askLanguage: boolean
+  /** Biblioteca ou a tela de explorar e baixar. */
+  mode: "library" | "explore"
+  /** Versão do app, mostrada no rodapé das configurações. */
+  version: string
   settings: boolean
 }
 
@@ -39,10 +45,10 @@ export const useStore = create<State>(() => ({
   view: ALL, open: new Set(),
   query: "", energies: new Set(), tags: new Set(), anyTag: false, untagged: false,
   sort: { key: "title", dir: 1 },
-  keyNotation: "camelot",
+  keyNotation: "camelot", hidden: [],
   picked: new Set(), anchor: null, focus: null,
   picker: null, sheet: null, editing: null,
-  language: "pt", theme: "light", askLanguage: false, settings: false,
+  language: "pt", theme: "light", askLanguage: false, version: "", mode: "library", settings: false,
 }))
 
 const get = useStore.getState
@@ -95,6 +101,7 @@ const SORTS: Record<SortKey, (a: Item, b: Item) => number> = {
   folder: (a, b) => compare(a.folder, b.folder),
   ext: (a, b) => compare(a.ext, b.ext),
   duration: (a, b) => a.duration - b.duration,
+  bitrate: (a, b) => a.bitrate - b.bitrate,
   bpm: (a, b) => a.bpm - b.bpm,
   key: (a, b) => (camelot(a.key)?.order ?? 0) - (camelot(b.key)?.order ?? 0),
 }
@@ -130,7 +137,7 @@ export const folderName = (path: string) =>
 function item(t: Track, meta?: Meta): Item {
   const title = t.customTitle || meta?.title || t.file.slice(0, -(t.ext.length + 1))
   const artist = t.customArtist || (meta?.artist ?? "")
-  return { ...t, title, artist, duration: meta?.duration ?? 0, search: fold([title, artist, meta?.album ?? "", t.path, ...t.tags].join(" ")) }
+  return { ...t, title, artist, duration: meta?.duration ?? 0, bitrate: Math.round((meta?.bitrate ?? 0) / 1000), search: fold([title, artist, meta?.album ?? "", t.path, ...t.tags].join(" ")) }
 }
 
 /** Tags que deixaram de existir saem do filtro. */
@@ -299,6 +306,16 @@ export function toggleKeyNotation() {
   const next = get().keyNotation === "camelot" ? "name" : "camelot"
   set({ keyNotation: next })
   void call("setPreference", "keyNotation", next)
+}
+
+export function toggleColumn(id: string) {
+  const { hidden, sort } = get()
+  const next = hidden.includes(id) ? hidden.filter((h) => h !== id) : [...hidden, id]
+  // Ordenar por uma coluna que sumiu deixaria a lista em uma ordem que ninguém vê.
+  const reset = next.includes(sort.key) && sort.key !== "title" && sort.key !== "duration"
+  set({ hidden: next, ...(reset ? { sort: { key: "title", dir: 1 } } : {}) })
+  void call("setPreference", "hiddenColumns", next)
+  if (reset) void call("setPreference", "sort", { key: "title", dir: 1 })
 }
 
 export function sortBy(key: SortKey) {

@@ -10,8 +10,8 @@ import { analyzeTracks, canAnalyze, useAnalyzer } from "@/lib/analyzer"
 import { longTime, number } from "@/lib/format"
 import { t } from "@/lib/i18n"
 import { clearFilters, folderName, isFiltered, removeTag, renameTag, selectList, selectPicked, selectTags, set, toggled, useStore } from "@/lib/store"
-import { DownloadButton } from "./Download"
 import { EnergyBars } from "./Energy"
+import { DownloadStatus, ModeSwitch } from "./Explore"
 import { ExportButton } from "./Export"
 
 /** Analisa o que ainda falta na lista visível. O andamento aparece no rodapé. */
@@ -45,8 +45,9 @@ export function Header() {
         </p>
       </div>
       <Analyze />
-      <DownloadButton />
+      <DownloadStatus />
       <ExportButton />
+      <ModeSwitch />
       <InputGroup className="window-no-drag w-56 border-transparent bg-muted">
         <InputGroupAddon><SearchIcon /></InputGroupAddon>
         <InputGroupInput

@@ -9,6 +9,6 @@ const call = async (method, ...args) => {
 contextBridge.exposeInMainWorld('api', {
   call,
   on: (channel, fn) => {
-    if (channel === 'library' || channel === 'meta' || channel === 'error' || channel === 'download' || channel === 'export') ipcRenderer.on(channel, (_e, data) => fn(data));
+    if (channel === 'library' || channel === 'meta' || channel === 'error' || channel === 'download' || channel === 'export' || channel === 'gate') ipcRenderer.on(channel, (_e, data) => fn(data));
   },
 });

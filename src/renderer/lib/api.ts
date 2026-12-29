@@ -10,11 +10,20 @@ export type Track = {
   analyzed: boolean
   customTitle: string; customArtist: string
 }
-export type Meta = { title: string; artist: string; album: string; duration: number }
+export type Meta = { title: string; artist: string; album: string; duration: number; bitrate: number }
 export type Sort = { key: SortKey; dir: 1 | -1 }
-export type Like = { id: number; title: string; artist: string; duration: number; thumb: string; url: string; preview: boolean }
+export type Buy = { url: string; name: string; kind: "gate" | "store" | "other"; title: string }
+/** Música do SoundCloud na tela Explorar. */
+export type Remote = {
+  id: number; title: string; artist: string; duration: number; thumb: string; url: string; preview: boolean
+  /** O artista liberou o arquivo original. */
+  file: boolean
+  buy: Buy | null
+}
+export type YoutubeResult = { id: string; title: string; channel: string; duration: number; thumb: string; url: string }
+export type Source = "likes" | "uploads"
 export type KeyNotation = "camelot" | "name"
-export type SortKey = "title" | "energy" | "tags" | "folder" | "ext" | "duration" | "bpm" | "key"
+export type SortKey = "title" | "energy" | "tags" | "folder" | "ext" | "duration" | "bpm" | "key" | "bitrate"
 export type Snapshot = { root: string; missing: boolean; folders: string[]; tracks: Track[] }
 export type MoveResult = { moved: number; failed: { file: string; reason: string }[] }
 
@@ -32,8 +41,8 @@ export type Plan = {
 }
 
 type Api = {
-  init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation; language: Language; askLanguage: boolean; theme: Theme }
-  setPreference(key: "volume" | "sort" | "keyNotation" | "language" | "theme", value: number | Sort | KeyNotation | Language | Theme): void
+  init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation; hiddenColumns: string[]; downloaded: string[]; language: Language; askLanguage: boolean; version: string; theme: Theme }
+  setPreference(key: "volume" | "sort" | "keyNotation" | "hiddenColumns" | "language" | "theme", value: number | string[] | Sort | KeyNotation | Language | Theme): void
   resetData(): void
   setEnergy(ids: number[], energy: number): Track[]
   setAnalysis(id: number, grid: Grid & { manual?: boolean; replace?: boolean }): Track[]
@@ -49,7 +58,12 @@ type Api = {
   stopExport(): void
   abortExport(): void
   soundcloudUser(): string
-  soundcloudLikes(user: string, next?: string): { tracks: Like[]; next: string | null }
+  soundcloudList(user: string, source: Source, next?: string): { tracks: Remote[]; next: string | null }
+  downloadOriginal(id: number, title: string): { added: string[]; skipped: string[] }
+  searchYoutube(query: string): YoutubeResult[]
+  markDownloaded(keys: string[]): void
+  openGate(url: string, mark: string): void
+  openLink(url: string): void
   editTrack(id: number, change: { title: string; artist: string; name: string }): void
   editTags(ids: number[], change: { add?: string[]; remove?: string[] }): Track[]
   renameTag(from: string, to: string): void
@@ -73,6 +87,7 @@ declare global {
       on(channel: "error", fn: (text: string) => void): void
       on(channel: "download", fn: (percent: number) => void): void
       on(channel: "export", fn: (bytes: number) => void): void
+      on(channel: "gate", fn: (result: { added?: string[]; skipped?: string[]; error?: string; mark?: string; progress?: number; name?: string }) => void): void
     }
   }
 }
