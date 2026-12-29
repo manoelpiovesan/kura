@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { App } from "./App"
 import { Settings, Welcome } from "./components/Settings"
 import { call } from "./lib/api"
+import { useDownload } from "./lib/downloader"
 import { setVolume } from "./lib/player"
 import { applyLanguage, loadMeta, loadSnapshot, set, useStore } from "./lib/store"
 import "./style.css"
@@ -24,9 +25,10 @@ function Root() {
   )
 }
 
-const { volume, sort, keyNotation, hiddenColumns, language, askLanguage, version, theme, ...snapshot } = await call("init")
+const { volume, sort, keyNotation, hiddenColumns, downloaded, language, askLanguage, version, theme, ...snapshot } = await call("init")
 applyLanguage(language)
 setVolume(volume)
+useDownload.setState({ done: new Set(downloaded) })
 set({ sort, keyNotation, hidden: hiddenColumns, theme, askLanguage, version })
 loadSnapshot(snapshot)
 createRoot(document.getElementById("root")!).render(<Root />)

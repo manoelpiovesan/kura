@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, protocol, session, shell } from 'electron';
 import { createHash } from 'node:crypto';
 import { watch } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -8,9 +8,10 @@ import { Worker } from 'node:worker_threads';
 import { camelot } from '../renderer/lib/camelot.js';
 import { isLanguage, setLanguage, t } from '../shared/i18n/index.js';
 import { cleanHidden } from '../shared/columns.js';
-import { loadConfig, startLanguage } from './config.js';
+import { loadConfig, remember, startLanguage } from './config.js';
 import { download, downloadFile, searchYoutube } from './download.js';
 import { ejectDrive, listDrives } from './drives.js';
+import { captureDownloads, gateUrl } from './gate.js';
 import { UsbExport } from './export.js';
 import { Library, UserError } from './library.js';
 import { serveAudio } from './media.js';
@@ -219,6 +220,36 @@ async function openRoot(root) {
 
 const peaksFile = (t) => data('peaks', createHash('sha1').update(cacheKey(t)).digest('hex'));
 
+let gateMark = ''; // música do SoundCloud que abriu a janela do gate, para marcá-la como baixada
+
+/** Janela do site de download grátis. O que ela baixar vai para a pasta raiz. */
+function openGate(address, mark) {
+  gateMark = mark;
+  const partition = 'persist:gate'; // sessão separada: o login nesses sites não se mistura com o app
+  const ses = session.fromPartition(partition);
+  if (!ses.kuraGate) {
+    ses.kuraGate = true;
+    ses.setPermissionRequestHandler((_contents, _permission, allow) => allow(false));
+    captureDownloads(ses, {
+      root: () => library.root,
+      tmp: data('downloads'),
+      report: (result) => {
+        if (result.added?.length) refresh().catch(() => {});
+        send('gate', { ...result, mark: gateMark });
+      },
+    });
+  }
+  const webPreferences = { partition, sandbox: true, contextIsolation: true, nodeIntegration: false };
+  const gate = new BrowserWindow({ parent: win, width: 1040, height: 780, title: 'Kura', autoHideMenuBar: true, webPreferences });
+  gate.removeMenu();
+  // Os passos abrem janelas de login (SoundCloud, Spotify...): só http(s), na mesma sessão e sem acesso ao app.
+  gate.webContents.setWindowOpenHandler(({ url }) => (/^https?:/i.test(url)
+    ? { action: 'allow', overrideBrowserWindowOptions: { parent: gate, autoHideMenuBar: true, webPreferences } }
+    : { action: 'deny' }));
+  gate.webContents.on('will-navigate', (event, url) => { if (!/^https?:/i.test(url)) event.preventDefault(); });
+  gate.loadURL(address).catch(() => {});
+}
+
 /** Só um download por vez; `start` devolve { done, cancel }. */
 async function runDownload(start) {
   if (downloading) throw new UserError(t('error.downloadBusy'));
@@ -240,6 +271,7 @@ const methods = {
     const { language } = startLanguage(config, app.getLocale());
     return {
       ...library.snapshot(), volume: config.volume, sort: config.sort, keyNotation: config.keyNotation, hiddenColumns: cleanHidden(config.hiddenColumns),
+      downloaded: Array.isArray(config.downloaded) ? config.downloaded : [],
       language, askLanguage, version: app.getVersion(), theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
     };
   },
@@ -274,7 +306,16 @@ const methods = {
     tmp: data('downloads'),
     onProgress: (percent) => send('download', percent),
   })),
+  /** Lembra o que já foi baixado, para a tela Explorar marcar com um check. */
+  markDownloaded(keys) {
+    config.downloaded = remember(Array.isArray(config.downloaded) ? config.downloaded : [], keys);
+    config.save();
+  },
   searchYoutube: (query) => searchYoutube(query),
+  /** Abre um site de download grátis numa janela do Kura e recolhe o arquivo que ele baixar. */
+  openGate(address, mark) {
+    openGate(gateUrl(address), String(mark ?? '').slice(0, 500));
+  },
   /** Abre no navegador do sistema um link de compra ou de download grátis. */
   openLink(address) {
     const link = classifyLink(String(address ?? ''));

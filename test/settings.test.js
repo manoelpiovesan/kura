@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { loadConfig, startLanguage } from '../src/main/config.js';
+import { loadConfig, remember, startLanguage } from '../src/main/config.js';
 import { deleteAppData } from '../src/main/reset.js';
 import { JsonStore } from '../src/main/store.js';
 
@@ -78,4 +78,12 @@ test('colunas ocultas: só valem as que existem, e o bitrate começa oculto', as
   assert.deepEqual(cleanHidden([]), []);
   assert.deepEqual(cleanHidden(['folder', 'title', 'duration', 'x', 'folder', 'bpm']), ['bpm', 'folder']);
   assert.ok(!HIDEABLE.includes('title') && !HIDEABLE.includes('duration'));
+});
+
+test('lembra o que foi baixado, sem repetir e sem crescer sem limite', () => {
+  assert.deepEqual(remember([], ['a', 'b', 'a']), ['a', 'b']);
+  assert.deepEqual(remember(['a'], ['a', 'c']), ['a', 'c']);
+  assert.deepEqual(remember(['a'], [1, '', 'x'.repeat(501), null, 'ok']), ['a', 'ok']);
+  assert.deepEqual(remember(['a'], 'não é lista'), ['a']);
+  assert.deepEqual(remember(['a', 'b', 'c'], ['d'], 3), ['b', 'c', 'd']);
 });

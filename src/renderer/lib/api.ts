@@ -41,7 +41,7 @@ export type Plan = {
 }
 
 type Api = {
-  init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation; hiddenColumns: string[]; language: Language; askLanguage: boolean; version: string; theme: Theme }
+  init(): Snapshot & { volume: number; sort: Sort; keyNotation: KeyNotation; hiddenColumns: string[]; downloaded: string[]; language: Language; askLanguage: boolean; version: string; theme: Theme }
   setPreference(key: "volume" | "sort" | "keyNotation" | "hiddenColumns" | "language" | "theme", value: number | string[] | Sort | KeyNotation | Language | Theme): void
   resetData(): void
   setEnergy(ids: number[], energy: number): Track[]
@@ -61,6 +61,8 @@ type Api = {
   soundcloudList(user: string, source: Source, next?: string): { tracks: Remote[]; next: string | null }
   downloadOriginal(id: number, title: string): { added: string[]; skipped: string[] }
   searchYoutube(query: string): YoutubeResult[]
+  markDownloaded(keys: string[]): void
+  openGate(url: string, mark: string): void
   openLink(url: string): void
   editTrack(id: number, change: { title: string; artist: string; name: string }): void
   editTags(ids: number[], change: { add?: string[]; remove?: string[] }): Track[]
@@ -85,6 +87,7 @@ declare global {
       on(channel: "error", fn: (text: string) => void): void
       on(channel: "download", fn: (percent: number) => void): void
       on(channel: "export", fn: (bytes: number) => void): void
+      on(channel: "gate", fn: (result: { added?: string[]; skipped?: string[]; error?: string; mark?: string }) => void): void
     }
   }
 }

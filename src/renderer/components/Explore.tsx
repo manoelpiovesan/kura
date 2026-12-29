@@ -89,14 +89,15 @@ const BUY_ICON = { gate: GiftIcon, store: ShoppingCartIcon, other: ExternalLinkI
 const BUY_HINT: Record<Buy["kind"], Key> = { gate: "explore.buyGate", store: "explore.buyStore", other: "explore.buyOther" }
 
 /** Link de compra ou de download grátis; o site (Hypeddit, Beatport...) aparece no botão. */
-function BuyLink({ buy }: { buy: Buy }) {
+function BuyLink({ buy, mark }: { buy: Buy; mark: string }) {
   const Icon = BUY_ICON[buy.kind]
   const hint = t(BUY_HINT[buy.kind], { store: buy.name })
   return (
     <Button
       variant="outline" size="sm" title={buy.title ? `${hint} — ${buy.title}` : hint} aria-label={hint}
       className={cn(buy.kind === "gate" && "border-primary/50 text-primary hover:text-primary")}
-      onClick={() => void call("openLink", buy.url).catch((err: Error) => toast.error(err.message))}
+      // Sites de download grátis abrem numa janela do Kura, que recolhe o arquivo; lojas abrem no navegador.
+      onClick={() => void (buy.kind === "gate" ? call("openGate", buy.url, mark) : call("openLink", buy.url)).catch((err: Error) => toast.error(err.message))}
     >
       <Icon />{buy.kind === "gate" && <span className="text-[11px] opacity-80">{t("explore.free")}</span>}{buy.name}
     </Button>
@@ -115,16 +116,21 @@ function Thumb({ track }: { track: Remote }) {
 }
 
 function Row({ track }: { track: Remote }) {
+  // Baixada de qualquer jeito: MP3 do SoundCloud, arquivo original ou resultado do YouTube.
+  const downloaded = useDownload((s) => s.done.has(track.url) || s.done.has(fileKey(track.id)))
   return (
     <li className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-row">
       <Thumb track={track} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium" title={track.title}>{track.title}</p>
+        <p className="flex items-center gap-1.5 text-sm font-medium">
+          <span className="truncate" title={track.title}>{track.title}</span>
+          {downloaded && <CheckIcon className="size-4 shrink-0 text-primary" aria-label={t("likes.done")} />}
+        </p>
         <p className="truncate text-xs text-muted-foreground">{[track.artist, track.preview && t("likes.preview")].filter(Boolean).join(" · ")}</p>
       </div>
       <span className="w-12 text-right text-xs text-muted-foreground tabular-nums">{time(track.duration)}</span>
       <div className="flex shrink-0 items-center justify-end gap-1.5">
-        {track.buy && <BuyLink buy={track.buy} />}
+        {track.buy && <BuyLink buy={track.buy} mark={track.url} />}
         {track.file && (
           <Job jobKey={fileKey(track.id)} run={() => enqueueFile(track.id, track.title)} icon={<FileAudioIcon />} label={t("explore.file")} hint={`${t("explore.fileHint")}: ${track.title}`} />
         )}
@@ -174,7 +180,7 @@ function YoutubeResults({ track }: { track: Remote }) {
               <p className="truncate text-[13px] font-medium" title={video.title}>{video.title}</p>
               <p className="truncate text-xs text-muted-foreground">{[video.channel, video.duration ? time(video.duration) : ""].filter(Boolean).join(" · ")}</p>
             </div>
-            <Job jobKey={video.url} run={() => enqueue(video.url)} icon={<DownloadIcon />} label={t("download.button")} hint={`${t("explore.mp3")}: ${video.title}`} />
+            <Job jobKey={video.url} run={() => enqueue(video.url, track.url)} icon={<DownloadIcon />} label={t("download.button")} hint={`${t("explore.mp3")}: ${video.title}`} />
           </li>
         ))}
         <li className="grid min-h-10 place-items-center text-center text-xs text-muted-foreground">
