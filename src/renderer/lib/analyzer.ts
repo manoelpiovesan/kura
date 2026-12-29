@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import type { Job } from "./analysis.worker"
 import { call, type Grid, type Waves } from "./api"
 import { decodeMono } from "./audio-data"
-import { plural } from "./format"
+import { t as tr } from "./i18n"
 import { patch, useStore } from "./store"
 
 
@@ -52,7 +52,7 @@ export const keepGrid = (id: number) => void replacing.delete(id)
 export function analyzeTracks(ids: number[], replace = false) {
   const { queue } = useAnalyzer.getState()
   const fresh = ids.filter((id) => !queue.includes(id) && canAnalyze(id))
-  if (ids.length && !fresh.length && !ids.some((id) => queue.includes(id))) toast("Músicas com mais de 20 minutos não são analisadas")
+  if (ids.length && !fresh.length && !ids.some((id) => queue.includes(id))) toast(tr("analysis.tooLong"))
   if (replace) for (const id of fresh) replacing.add(id)
   useAnalyzer.setState({ queue: [...queue, ...fresh] })
   while (running < Math.min(PARALLEL, useAnalyzer.getState().queue.length)) void work()
@@ -62,7 +62,7 @@ export function analyzeTracks(ids: number[], replace = false) {
 export function analyzeFolder(folder: string) {
   const inside = [...useStore.getState().tracks.values()].filter((t) => t.folder === folder || t.folder.startsWith(`${folder}/`))
   const missing = inside.filter((t) => !t.analyzed)
-  if (!missing.length) return void toast(inside.length ? "Todas as músicas desta pasta já foram analisadas" : "Esta pasta não tem músicas")
+  if (!missing.length) return void toast(tr(inside.length ? "analysis.allDone" : "analysis.emptyFolder"))
   analyzeTracks(missing.map((t) => t.id))
 }
 
@@ -105,6 +105,6 @@ function finish(id: number, ok: boolean) {
   const queue = s.queue.filter((q) => q !== id)
   const failed = s.failed + (ok ? 0 : 1)
   if (queue.length) return useAnalyzer.setState({ queue, done: s.done + 1, failed })
-  if (failed) toast.error(plural(failed, "música não pôde ser analisada", "músicas não puderam ser analisadas"))
+  if (failed) toast.error(tr("analysis.failed", { n: failed }))
   useAnalyzer.setState({ queue, done: 0, failed: 0 })
 }

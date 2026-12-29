@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { t } from '../shared/i18n/index.js';
 
 const READABLE = new Set(['vfat', 'msdos', 'fat', 'fat16', 'fat32', 'hfsplus']);
 
@@ -21,7 +22,7 @@ export function parseMounts(text) {
 /** Saída do PowerShell: um objeto quando há um só pendrive, lista quando há vários, vazio quando não há. */
 export function parseWindows(json) {
   if (!json.trim()) return [];
-  return [JSON.parse(json)].flat().map((d) => ({ root: `${d.DeviceID}\\`, name: `${d.VolumeName || 'Pendrive'} (${d.DeviceID})`, type: d.FileSystem ?? '' }));
+  return [JSON.parse(json)].flat().map((d) => ({ root: `${d.DeviceID}\\`, name: `${d.VolumeName || t('drive.unnamed')} (${d.DeviceID})`, type: d.FileSystem ?? '' }));
 }
 
 const exec = promisify(execFile);

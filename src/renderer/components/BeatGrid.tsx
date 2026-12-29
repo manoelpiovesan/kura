@@ -7,6 +7,7 @@ import { analyzeTracks, keepGrid, useAnalyzer } from "@/lib/analyzer"
 import { ANALYSIS_RATE } from "@/lib/analysis"
 import { call } from "@/lib/api"
 import { decodeMono } from "@/lib/audio-data"
+import { t as tr } from "@/lib/i18n"
 import { audio } from "@/lib/player"
 import { patch, type Item } from "@/lib/store"
 
@@ -100,7 +101,7 @@ export function BeatGrid({ track }: { track: Item }) {
 
   return (
     <div className="grid gap-1.5">
-      <canvas ref={canvas} aria-label="Grade de batidas" className="block h-16 w-full rounded-md bg-background" />
+      <canvas ref={canvas} aria-label={tr("grid.label")} className="block h-16 w-full rounded-md bg-background" />
       <div className="flex items-center justify-center gap-1.5 text-muted-foreground">
         BPM
         <Input
@@ -114,11 +115,11 @@ export function BeatGrid({ track }: { track: Item }) {
         />
         <Button variant="outline" size="xs" disabled={!track.bpm} onClick={() => apply(track.bpm / 2)}>÷2</Button>
         <Button variant="outline" size="xs" disabled={!track.bpm} onClick={() => apply(track.bpm * 2)}>×2</Button>
-        <span className="ml-3">Grade</span>
-        <Button variant="outline" size="icon-xs" title="Mover 10 ms para trás" aria-label="Grade para trás" disabled={!track.bpm} onClick={() => apply(track.bpm, track.first - 0.01)}><ChevronLeftIcon /></Button>
-        <Button variant="outline" size="icon-xs" title="Mover 10 ms para a frente" aria-label="Grade para a frente" disabled={!track.bpm} onClick={() => apply(track.bpm, track.first + 0.01)}><ChevronRightIcon /></Button>
-        <Button variant="outline" size="xs" title="Marca o início do compasso na posição atual" disabled={!beat} onClick={() => apply(track.bpm, audio.currentTime)}>1º tempo aqui</Button>
-        <Button variant="ghost" size="xs" className="ml-3" title="Refaz a análise e descarta as correções da grade" disabled={busy} onClick={() => analyzeTracks([track.id], true)}>{busy ? "Analisando…" : "Analisar de novo"}</Button>
+        <span className="ml-3">{tr("grid.name")}</span>
+        <Button variant="outline" size="icon-xs" title={tr("grid.backHint")} aria-label={tr("grid.back")} disabled={!track.bpm} onClick={() => apply(track.bpm, track.first - 0.01)}><ChevronLeftIcon /></Button>
+        <Button variant="outline" size="icon-xs" title={tr("grid.forwardHint")} aria-label={tr("grid.forward")} disabled={!track.bpm} onClick={() => apply(track.bpm, track.first + 0.01)}><ChevronRightIcon /></Button>
+        <Button variant="outline" size="xs" title={tr("grid.downbeatHint")} disabled={!beat} onClick={() => apply(track.bpm, audio.currentTime)}>{tr("grid.downbeat")}</Button>
+        <Button variant="ghost" size="xs" className="ml-3" title={tr("grid.againHint")} disabled={busy} onClick={() => analyzeTracks([track.id], true)}>{tr(busy ? "grid.analyzing" : "grid.again")}</Button>
       </div>
     </div>
   )

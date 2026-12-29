@@ -22,7 +22,15 @@ export class JsonStore {
     this.keys = Object.keys(defaults);
   }
 
+  /** Abandona o que faltava gravar e ignora as próximas gravações. */
+  discard() {
+    clearTimeout(this.timer);
+    this.timer = null;
+    this.discarded = true;
+  }
+
   save() {
+    if (this.discarded) return;
     this.timer ??= setTimeout(() => this.flush(), 300);
   }
 

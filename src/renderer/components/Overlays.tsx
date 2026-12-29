@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent } from "@/components/ui/popover"
 import { compare, fold } from "@/lib/format"
+import { t as tr } from "@/lib/i18n"
 import { moveToNewFolder, moveTracks, selectTags, set, toggleTag, useStore, type Picker, type Sheet } from "@/lib/store"
 
 const matches = (value: string, search: string) => (fold(value).includes(fold(search.trim())) ? 1 : 0)
@@ -21,16 +22,16 @@ function TagPicker({ ids }: Picker) {
   }
   return (
     <Command filter={matches} loop>
-      <CommandInput autoFocus value={text} onValueChange={setText} placeholder={ids.length > 1 ? `Tags de ${ids.length} músicas` : "Adicionar tag"} />
-      <CommandList>
-        {!tags.length && !name && <p className="px-3 py-2.5 text-muted-foreground">Digite para criar a primeira tag</p>}
+      <CommandInput autoFocus value={text} onValueChange={setText} placeholder={ids.length > 1 ? tr("picker.tagsMany", { n: ids.length }) : tr("picker.addTag")} />
+      <CommandList label={tr("picker.suggestions")}>
+        {!tags.length && !name && <p className="px-3 py-2.5 text-muted-foreground">{tr("picker.firstTag")}</p>}
         <CommandGroup>
           {tags.map((tag) => (
             <CommandItem key={tag} value={tag} data-checked={ids.every((id) => tracks.get(id)?.tags.includes(tag))} onSelect={() => choose(tag)}>
               <span className="truncate">{tag}</span>
             </CommandItem>
           ))}
-          {name && !tags.some((t) => fold(t) === fold(name)) && <CommandItem value={`criar ${name}`} onSelect={() => choose(name)}>Criar “{name}”</CommandItem>}
+          {name && !tags.some((t) => fold(t) === fold(name)) && <CommandItem value={`criar ${name}`} onSelect={() => choose(name)}>{tr("picker.createTag", { name })}</CommandItem>}
         </CommandGroup>
       </CommandList>
     </Command>
@@ -44,15 +45,15 @@ function FolderPicker({ ids }: Picker) {
   const close = () => set({ picker: null })
   return (
     <Command filter={matches} loop>
-      <CommandInput autoFocus value={text} onValueChange={setText} placeholder={ids.length > 1 ? `Mover ${ids.length} músicas para…` : "Mover para…"} />
-      <CommandList>
+      <CommandInput autoFocus value={text} onValueChange={setText} placeholder={ids.length > 1 ? tr("picker.moveMany", { n: ids.length }) : tr("picker.move")} />
+      <CommandList label={tr("picker.suggestions")}>
         <CommandGroup>
-          <CommandItem value="Pasta principal" onSelect={() => { close(); void moveTracks(ids, "") }}>Pasta principal</CommandItem>
+          <CommandItem value={tr("picker.root")} onSelect={() => { close(); void moveTracks(ids, "") }}>{tr("picker.root")}</CommandItem>
           {folders.filter(Boolean).sort(compare).map((f) => (
             <CommandItem key={f} value={f} onSelect={() => { close(); void moveTracks(ids, f) }}><span className="truncate">{f.replaceAll("/", " › ")}</span></CommandItem>
           ))}
           {name && !folders.some((f) => fold(f) === fold(name)) && (
-            <CommandItem value={`criar pasta ${name}`} onSelect={() => { close(); void moveToNewFolder(ids, name) }}>Criar pasta “{name}”</CommandItem>
+            <CommandItem value={`criar pasta ${name}`} onSelect={() => { close(); void moveToNewFolder(ids, name) }}>{tr("picker.createFolder", { name })}</CommandItem>
           )}
         </CommandGroup>
       </CommandList>
@@ -102,7 +103,7 @@ function SheetForm({ sheet }: { sheet: Sheet }) {
       )}
       {error && <p role="alert" className="text-destructive">{error}</p>}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={close}>Cancelar</Button>
+        <Button type="button" variant="outline" onClick={close}>{tr("common.cancel")}</Button>
         <Button type="submit">{sheet.action}</Button>
       </DialogFooter>
     </form>

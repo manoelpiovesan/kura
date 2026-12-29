@@ -6,12 +6,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { camelot } from '../renderer/lib/camelot.js';
+import { isLanguage, setLanguage, t } from '../shared/i18n/index.js';
+import { loadConfig, startLanguage } from './config.js';
 import { download } from './download.js';
 import { ejectDrive, listDrives } from './drives.js';
 import { UsbExport } from './export.js';
 import { Library, UserError } from './library.js';
 import { serveAudio } from './media.js';
 import { BUCKETS } from './pcm.js';
+import { deleteAppData } from './reset.js';
 import { createSoundCloud, parseUser } from './soundcloud.js';
 import { JsonStore } from './store.js';
 
@@ -34,6 +37,8 @@ let cache;
 let library;
 let downloading;
 let usb; // exportação em andamento
+let askLanguage; // primeira abertura: ainda não há idioma salvo
+let resetting = false; // excluindo os dados: nada mais é gravado
 const soundcloudLikes = createSoundCloud();
 let win;
 
@@ -133,8 +138,8 @@ async function thumbs(t) {
 
 async function openDrive(root) {
   const drive = (await listDrives()).find((d) => d.root === root);
-  if (!drive) throw new UserError('O pendrive não está mais conectado.');
-  if (!drive.readable) throw new UserError('Os CDJs não leem este pendrive. Ele precisa estar formatado em FAT32.');
+  if (!drive) throw new UserError(t('error.driveGone'));
+  if (!drive.readable) throw new UserError(t('error.driveFormat'));
   return new UsbExport({
     root, library, metaOf, thumbs,
     onProgress: (bytes) => send('export', bytes),
@@ -143,19 +148,19 @@ async function openDrive(root) {
   });
 }
 
-/** Erros do pendrive em português; os demais seguem como estão. */
+/** Erros do pendrive explicados; os demais seguem como estão. */
 const onDrive = async (work) => {
   try {
     return await work();
   } catch (err) {
-    if (err.code === 'ENOSPC') throw new UserError('O pendrive ficou sem espaço.');
-    if (err.code === 'EROFS' || err.code === 'EACCES' || err.code === 'EPERM') throw new UserError('O pendrive está protegido contra gravação.');
-    if (err.code === 'EIO' || err.code === 'ENODEV' || err.code === 'ENXIO') throw new UserError('O pendrive foi desconectado ou está com defeito.');
+    if (err.code === 'ENOSPC') throw new UserError(t('error.driveFull'));
+    if (err.code === 'EROFS' || err.code === 'EACCES' || err.code === 'EPERM') throw new UserError(t('error.driveProtected'));
+    if (err.code === 'EIO' || err.code === 'ENODEV' || err.code === 'ENXIO') throw new UserError(t('error.driveBroken'));
     throw err;
   }
 };
 const activeExport = () => {
-  if (!usb) throw new UserError('Nenhuma exportação em andamento.');
+  if (!usb) throw new UserError(t('error.noExport'));
   return usb;
 };
 
@@ -215,16 +220,29 @@ const peaksFile = (t) => data('peaks', createHash('sha1').update(cacheKey(t)).di
 const methods = {
   init() {
     loadMeta();
-    return { ...library.snapshot(), volume: config.volume, sort: config.sort, keyNotation: config.keyNotation };
+    const { language } = startLanguage(config, app.getLocale());
+    return {
+      ...library.snapshot(), volume: config.volume, sort: config.sort, keyNotation: config.keyNotation,
+      language, askLanguage, theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
+    };
   },
   setPreference(key, value) {
+    if (key === 'language' && isLanguage(value)) {
+      config.language = value;
+      askLanguage = false;
+      setLanguage(value);
+    }
+    if (key === 'theme' && (value === 'dark' || value === 'light')) {
+      config.theme = value;
+      nativeTheme.themeSource = value;
+    }
     if (key === 'keyNotation' && (value === 'camelot' || value === 'name')) config.keyNotation = value;
     if (key === 'volume' && Number.isFinite(value)) config.volume = Math.min(1, Math.max(0, value));
     if (key === 'sort' && typeof value?.key === 'string') config.sort = { key: value.key, dir: value.dir === -1 ? -1 : 1 };
     config.save();
   },
   async download(url) {
-    if (downloading) throw new UserError('Já há um download em andamento.');
+    if (downloading) throw new UserError(t('error.downloadBusy'));
     downloading = download({
       url,
       root: library.root,
@@ -244,18 +262,18 @@ const methods = {
   listDrives,
   driveContent: (root) => onDrive(async () => (await openDrive(root)).content()),
   async ejectDrive(root) {
-    if (usb) throw new UserError('Espere a exportação terminar para ejetar.');
-    if (!(await listDrives()).some((d) => d.root === root)) throw new UserError('O pendrive não está mais conectado.');
-    if (!await ejectDrive(root)) throw new UserError('Algum programa está usando o pendrive. Feche-o e tente de novo.');
+    if (usb) throw new UserError(t('error.ejectWhileExport'));
+    if (!(await listDrives()).some((d) => d.root === root)) throw new UserError(t('error.driveGone'));
+    if (!await ejectDrive(root)) throw new UserError(t('error.driveInUse'));
   },
   planExport: (root, folders, extras) => onDrive(async () => (await openDrive(root)).plan(folders, extras)),
   startExport: (root, folders, extras) => onDrive(async () => {
-    if (usb) throw new UserError('Já há uma exportação em andamento.');
+    if (usb) throw new UserError(t('error.exportBusy'));
     const next = await openDrive(root);
     usb = next;
     try {
       const plan = await next.plan(folders, extras);
-      if (!plan.fits) throw new UserError('As músicas não cabem no pendrive.');
+      if (!plan.fits) throw new UserError(t('error.noFit'));
       await next.start();
       return plan;
     } catch (err) {
@@ -321,13 +339,33 @@ const methods = {
   },
   revealTrack: (id) => shell.showItemInFolder(library.abs(library.track(id).path)),
   async revealFolder(rel) {
-    if (!library.folders.has(rel)) throw new UserError('Pasta não encontrada.');
+    if (!library.folders.has(rel)) throw new UserError(t('error.folderNotFound'));
     const error = await shell.openPath(library.abs(rel));
     if (error) throw new UserError(error);
   },
+  /** Apaga anotações, caches e preferências (nunca músicas) e reinicia o app. */
+  async resetData() {
+    if (usb) throw new UserError(t('error.resetExport'));
+    if (downloading) throw new UserError(t('error.resetDownload'));
+    resetting = true;
+    metaRun++; // para a leitura de metadados
+    clearTimeout(rescanTimer);
+    const keep = { language: config.language, root: config.root };
+    for (const s of [config, notes, cache]) s.discard();
+    await Promise.allSettled(peakWrites);
+    const failed = deleteAppData(app.getPath('userData'));
+    // O idioma e a pasta de músicas continuam, para o app reabrir na mesma coleção.
+    const fresh = loadConfig(data('config.json'));
+    Object.assign(fresh, keep);
+    fresh.save();
+    fresh.flush();
+    if (failed.length) dialog.showErrorBox('Kura', t('error.resetFailed', { files: failed.join('\n') }));
+    app.relaunch();
+    app.exit();
+  },
   async chooseRoot() {
     const { filePaths } = await dialog.showOpenDialog(win, {
-      title: 'Escolher a pasta de músicas',
+      title: t('error.chooseRoot'),
       defaultPath: library.root,
       properties: ['openDirectory'],
     });
@@ -353,14 +391,22 @@ const methods = {
   },
 };
 
+const peakWrites = new Set();
+
 async function savePeaks(file, peaks) {
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  await fs.writeFile(file, peaks);
+  if (resetting) return;
+  const write = fs.mkdir(path.dirname(file), { recursive: true }).then(() => fs.writeFile(file, peaks));
+  peakWrites.add(write);
+  try {
+    await write;
+  } finally {
+    peakWrites.delete(write);
+  }
 }
 
 ipcMain.handle('call', async (_event, method, args) => {
   try {
-    if (!Object.hasOwn(methods, method)) throw new Error(`Método desconhecido: ${method}`);
+    if (!Object.hasOwn(methods, method) || resetting) throw new Error(`Método indisponível: ${method}`);
     return { value: await methods[method](...args) };
   } catch (err) {
     if (!(err instanceof UserError)) console.error(method, err);
@@ -399,6 +445,8 @@ async function handle(request) {
 
 // ---- Janela ----
 
+const background = () => (nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#ffffff');
+
 const overlay = () => ({
   color: '#00000000',
   symbolColor: nativeTheme.shouldUseDarkColors ? '#f5f5f7' : '#1d1d1f',
@@ -415,7 +463,7 @@ function createWindow() {
     show: false,
     title: 'Kura',
     icon: path.join(here, '../../build/icon.png'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1c1e' : '#ffffff',
+    backgroundColor: background(),
     titleBarStyle: 'hidden',
     titleBarOverlay: overlay(),
     webPreferences: { preload: path.join(here, '../preload.cjs'), sandbox: true, contextIsolation: true },
@@ -442,15 +490,23 @@ app.on('will-quit', () => {
   downloading?.cancel();
   for (const s of [config, notes, cache]) s?.flush();
 });
-nativeTheme.on('updated', () => win?.setTitleBarOverlay?.(overlay()));
+nativeTheme.on('updated', () => {
+  if (!win || win.isDestroyed()) return;
+  win.setTitleBarOverlay?.(overlay());
+  win.setBackgroundColor(background());
+});
 
 // Sem "await" no topo do módulo: o Electron só fica pronto depois que ele termina de carregar.
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
-  config = new JsonStore(data('config.json'), { root: '', volume: 1, sort: { key: 'title', dir: 1 }, keyNotation: 'camelot', soundcloudUser: '', bounds: {}, maximized: false });
+  config = loadConfig(data('config.json'));
+  const start = startLanguage(config, app.getLocale());
+  askLanguage = start.ask;
+  setLanguage(start.language);
+  if (config.theme) nativeTheme.themeSource = config.theme;
   notes = new JsonStore(data('library.json'), { annotations: {} });
   cache = new JsonStore(data('cache.json'), { meta: {} });
-  notes.onError = (err) => send('error', `Não foi possível salvar suas anotações: ${err.message}`);
+  notes.onError = (err) => send('error', t('error.saveNotes', { message: err.message }));
   startWorker();
   protocol.handle('app', handle);
   await openRoot(config.root || app.getPath('music'));

@@ -2,18 +2,31 @@ import { createRoot } from "react-dom/client"
 import { toast } from "sonner"
 
 import { App } from "./App"
+import { Settings, Welcome } from "./components/Settings"
 import { call } from "./lib/api"
 import { setVolume } from "./lib/player"
-import { loadMeta, loadSnapshot, set } from "./lib/store"
+import { applyLanguage, loadMeta, loadSnapshot, set, useStore } from "./lib/store"
 import "./style.css"
 
 window.api.on("library", loadSnapshot)
 window.api.on("meta", loadMeta)
 window.api.on("error", (text) => toast.error(text))
 
-createRoot(document.getElementById("root")!).render(<App />)
+/** Trocar de idioma redesenha o app inteiro; as configurações ficam fora, para o modal não piscar. */
+function Root() {
+  const language = useStore((s) => s.language)
+  return (
+    <>
+      <App key={language} />
+      <Settings />
+      <Welcome />
+    </>
+  )
+}
 
-const { volume, sort, keyNotation, ...snapshot } = await call("init")
+const { volume, sort, keyNotation, language, askLanguage, theme, ...snapshot } = await call("init")
+applyLanguage(language)
 setVolume(volume)
-set({ sort, keyNotation })
+set({ sort, keyNotation, theme, askLanguage })
 loadSnapshot(snapshot)
+createRoot(document.getElementById("root")!).render(<Root />)

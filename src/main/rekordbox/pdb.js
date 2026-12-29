@@ -8,6 +8,8 @@
 // O arquivo é sempre escrito inteiro, em uma única "transação". Sem músicas, o resultado é
 // idêntico, byte a byte, ao que o rekordbox 6 grava em um pendrive vazio.
 
+import { t as tr } from '../../shared/i18n/index.js';
+
 const PAGE = 4096;
 const HEADER = 0x28;
 const TABLES = 20;
@@ -147,7 +149,7 @@ function paginate(rows) {
   const pages = [];
   let used = 0;
   for (const row of rows) {
-    if (HEADER + row.length + indexSize(1) > PAGE) throw new Error('Texto longo demais para o banco do pendrive.');
+    if (HEADER + row.length + indexSize(1) > PAGE) throw new Error(tr('error.textTooLong'));
     const page = pages.at(-1);
     if (page && page.length < MAX_ROWS && HEADER + used + row.length + indexSize(page.length + 1) <= PAGE) {
       page.push(row);

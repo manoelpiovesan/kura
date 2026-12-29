@@ -7,7 +7,8 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Toggle } from "@/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { analyzeTracks, canAnalyze, useAnalyzer } from "@/lib/analyzer"
-import { longTime, number, plural } from "@/lib/format"
+import { longTime, number } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import { clearFilters, folderName, isFiltered, removeTag, renameTag, selectList, selectPicked, selectTags, set, toggled, useStore } from "@/lib/store"
 import { DownloadButton } from "./Download"
 import { EnergyBars } from "./Energy"
@@ -20,8 +21,8 @@ function Analyze() {
   const missing = list.filter((t) => !t.analyzed && canAnalyze(t.id))
   if (busy || !missing.length) return null
   return (
-    <Button variant="ghost" size="sm" className="window-no-drag" onClick={() => analyzeTracks(missing.map((t) => t.id))} title="Calcular BPM, grade e tom do que falta nesta lista">
-      <ActivityIcon />Analisar {number(missing.length)}
+    <Button variant="ghost" size="sm" className="window-no-drag" onClick={() => analyzeTracks(missing.map((t) => t.id))} title={t("header.analyzeHint")}>
+      <ActivityIcon />{t("header.analyze", { n: missing.length })}
     </Button>
   )
 }
@@ -39,8 +40,8 @@ export function Header() {
         <h1 className="truncate text-[19px] leading-6 font-bold tracking-tight">{folderName(view)}</h1>
         <p className="text-xs text-muted-foreground">
           {picked > 1
-            ? `${plural(picked, "selecionada", "selecionadas")} de ${number(list.length)}`
-            : [plural(list.length, "música", "músicas"), total ? longTime(total) : ""].filter(Boolean).join(" · ")}
+            ? t("header.picked", { n: picked, total: number(list.length) })
+            : [t("count.tracks", { n: list.length }), total ? longTime(total) : ""].filter(Boolean).join(" · ")}
         </p>
       </div>
       <Analyze />
@@ -49,7 +50,7 @@ export function Header() {
       <InputGroup className="window-no-drag w-56 border-transparent bg-muted">
         <InputGroupAddon><SearchIcon /></InputGroupAddon>
         <InputGroupInput
-          id="search" type="search" placeholder="Buscar" aria-label="Buscar músicas" spellCheck={false}
+          id="search" type="search" placeholder={t("header.search")} aria-label={t("header.searchLabel")} spellCheck={false}
           className="text-[13px]!" value={query} onChange={(e) => set({ query: e.target.value })}
         />
       </InputGroup>
@@ -66,15 +67,15 @@ export function Filters() {
   return (
     <div className="flex shrink-0 items-center gap-2.5 px-[22px] py-2.5">
       <ToggleGroup
-        multiple spacing={0} aria-label="Filtrar por energia" className="shrink-0 gap-0.5 rounded-lg bg-muted p-0.5"
+        multiple spacing={0} aria-label={t("filters.byEnergy")} className="shrink-0 gap-0.5 rounded-lg bg-muted p-0.5"
         value={[...s.energies].map(String)} onValueChange={(v: string[]) => set({ energies: new Set(v.map(Number)) })}
       >
         {[1, 2, 3, 4, 5, 0].map((n) => (
           <ToggleGroupItem
-            key={n} value={String(n)} title={n ? `Energia ${n}` : "Músicas sem energia definida"} aria-label={n ? `Energia ${n}` : "Sem nota"}
+            key={n} value={String(n)} title={n ? t("common.energyLevel", { level: n }) : t("filters.noEnergyHint")} aria-label={n ? t("common.energyLevel", { level: n }) : t("filters.noEnergy")}
             className="h-6! min-w-0 rounded-md! px-2! text-xs font-normal text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm dark:aria-pressed:bg-accent"
           >
-            {n ? <EnergyBars level={n} /> : "Sem nota"}
+            {n ? <EnergyBars level={n} /> : t("filters.noEnergy")}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
@@ -82,7 +83,7 @@ export function Filters() {
       {tags.length > 0 && (
         <ContextMenu>
           <ContextMenuTrigger
-            role="group" aria-label="Filtrar por tag" className="no-scrollbar flex min-w-0 gap-1.5 overflow-x-auto p-0.5"
+            role="group" aria-label={t("filters.byTag")} className="no-scrollbar flex min-w-0 gap-1.5 overflow-x-auto p-0.5"
             onContextMenu={(e) => setMenu((e.target as HTMLElement).closest<HTMLElement>("[data-tag]")?.dataset.tag ?? null)}
             onWheel={(e) => { e.currentTarget.scrollLeft += e.deltaY }}
           >
@@ -91,22 +92,22 @@ export function Filters() {
                 {tag}
               </Toggle>
             ))}
-            <Toggle variant="outline" className={`${chip} text-muted-foreground`} pressed={s.untagged} onPressedChange={(untagged) => set({ untagged, tags: new Set() })}>Sem tag</Toggle>
+            <Toggle variant="outline" className={`${chip} text-muted-foreground`} pressed={s.untagged} onPressedChange={(untagged) => set({ untagged, tags: new Set() })}>{t("filters.untagged")}</Toggle>
           </ContextMenuTrigger>
           {menu && (
             <ContextMenuContent className="w-56">
-              <ContextMenuItem onClick={() => renameTag(menu)}>Renomear tag…</ContextMenuItem>
-              <ContextMenuItem variant="destructive" onClick={() => removeTag(menu)}>Remover de todas as músicas…</ContextMenuItem>
+              <ContextMenuItem onClick={() => renameTag(menu)}>{t("filters.renameTag")}</ContextMenuItem>
+              <ContextMenuItem variant="destructive" onClick={() => removeTag(menu)}>{t("filters.removeTag")}</ContextMenuItem>
             </ContextMenuContent>
           )}
         </ContextMenu>
       )}
       {s.tags.size > 1 && (
-        <Button variant="link" size="xs" title="Alternar entre exigir todas as tags ou qualquer uma" onClick={() => set({ anyTag: !s.anyTag })}>
-          {s.anyTag ? "Com qualquer uma" : "Com todas"}
+        <Button variant="link" size="xs" title={t("filters.anyHint")} onClick={() => set({ anyTag: !s.anyTag })}>
+          {t(s.anyTag ? "filters.any" : "filters.all")}
         </Button>
       )}
-      {isFiltered(s) && <Button variant="link" size="xs" onClick={clearFilters}>Limpar</Button>}
+      {isFiltered(s) && <Button variant="link" size="xs" onClick={clearFilters}>{t("filters.clear")}</Button>}
     </div>
   )
 }

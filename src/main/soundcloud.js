@@ -1,4 +1,5 @@
 // Likes públicos do SoundCloud, pela mesma API que o site deles usa (não é uma API oficial).
+import { t } from '../shared/i18n/index.js';
 import { UserError } from './library.js';
 
 const API = 'https://api-v2.soundcloud.com';
@@ -9,7 +10,7 @@ export function parseUser(raw) {
     .replace(/^(https?:\/\/)?((www|m)\.)?soundcloud\.com\//i, '')
     .replace(/^@/, '')
     .split(/[/?#]/)[0];
-  if (!/^[\w-]{1,100}$/.test(name)) throw new UserError('Digite seu nome de usuário do SoundCloud, como aparece no endereço do perfil.');
+  if (!/^[\w-]{1,100}$/.test(name)) throw new UserError(t('error.soundcloudUser'));
   return name;
 }
 
@@ -34,7 +35,7 @@ export function createSoundCloud(fetcher = fetch) {
     try {
       return await fetcher(url, { signal: AbortSignal.timeout(20000) });
     } catch {
-      throw new UserError('Sem resposta do SoundCloud. Confira sua internet.');
+      throw new UserError(t('error.soundcloudOffline'));
     }
   };
 
@@ -46,12 +47,12 @@ export function createSoundCloud(fetcher = fetch) {
       const found = (await (await get(src)).text()).match(/client_id\s*:\s*"([0-9a-zA-Z]{32})"/);
       if (found) return found[1];
     }
-    throw new UserError('Não consegui acessar o SoundCloud. O site pode ter mudado.');
+    throw new UserError(t('error.soundcloudChanged'));
   };
 
   const api = async (address) => {
     const url = new URL(address);
-    if (url.origin !== API) throw new UserError('Endereço inválido.');
+    if (url.origin !== API) throw new UserError(t('error.badAddress'));
     for (let attempt = 0; ; attempt++) {
       clientId ??= await findClientId();
       url.searchParams.set('client_id', clientId);
@@ -61,8 +62,8 @@ export function createSoundCloud(fetcher = fetch) {
         clientId = undefined;
         continue;
       }
-      if (response.status === 404) throw new UserError('Usuário não encontrado no SoundCloud.');
-      throw new UserError(`O SoundCloud recusou o pedido (${response.status}). Tente mais tarde.`);
+      if (response.status === 404) throw new UserError(t('error.soundcloudNotFound'));
+      throw new UserError(t('error.soundcloudRefused', { status: String(response.status) }));
     }
   };
 
@@ -71,7 +72,7 @@ export function createSoundCloud(fetcher = fetch) {
     let address = next;
     if (!address) {
       const profile = await api(`${API}/resolve?url=${encodeURIComponent(`https://soundcloud.com/${parseUser(user)}`)}`);
-      if (profile.kind !== 'user') throw new UserError('Usuário não encontrado no SoundCloud.');
+      if (profile.kind !== 'user') throw new UserError(t('error.soundcloudNotFound'));
       address = `${API}/users/${profile.id}/likes?limit=50&linked_partitioning=1`;
     }
     const page = await api(address);

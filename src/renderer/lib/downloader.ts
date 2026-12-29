@@ -2,7 +2,7 @@ import { create } from "zustand"
 import { toast } from "sonner"
 
 import { call } from "./api"
-import { plural } from "./format"
+import { t } from "./i18n"
 
 type State = {
   open: boolean; tab: "link" | "likes"
@@ -41,8 +41,8 @@ async function work() {
     try {
       const { added, skipped } = await call("download", url)
       useDownload.setState((s) => ({ done: new Set(s.done).add(url) }))
-      if (added.length) toast.success(added.length === 1 ? `Baixada: ${added[0]}` : plural(added.length, "música baixada", "músicas baixadas"))
-      if (skipped.length) toast(`Já existe na pasta raiz: ${skipped.join(", ")}`)
+      if (added.length) toast.success(added.length === 1 ? t("download.one", { name: added[0] }) : t("download.many", { n: added.length }))
+      if (skipped.length) toast(t("download.exists", { names: skipped.join(", ") }))
     } catch (err) {
       const message = (err as Error).message
       useDownload.setState((s) => ({ failed: new Map(s.failed).set(url, message) }))

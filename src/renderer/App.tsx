@@ -10,6 +10,7 @@ import { PickerPopover, SheetDialog } from "./components/Overlays"
 import { Player } from "./components/Player"
 import { Sidebar } from "./components/Sidebar"
 import { TrackList } from "./components/TrackList"
+import { t } from "./lib/i18n"
 import { play, seekBy, togglePlay, usePlayer } from "./lib/player"
 import { clearFilters, newFolderHere, pick, pickAll, selectList, selectPicked, set, setEnergy, undo, useStore } from "./lib/store"
 
@@ -36,7 +37,7 @@ function onKeyDown(e: KeyboardEvent) {
   const key = e.key.toLowerCase()
   const search = document.getElementById("search") as HTMLInputElement
 
-  if (s.picker || s.sheet || target.closest("[role=menu]")) return
+  if (s.picker || s.sheet || s.settings || s.askLanguage || target.closest("[role=menu]")) return
   if (mod && key === "f") {
     e.preventDefault()
     return search.select()
@@ -92,7 +93,7 @@ export function App() {
       <DownloadDialog />
       <ExportDialog />
       <EditTrack />
-      <Toaster position="bottom-center" offset={164} />
+      <Toaster position="bottom-center" offset={164} containerAriaLabel={t("toast.region")} />
     </div>
   )
 }
