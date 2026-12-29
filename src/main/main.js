@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { camelot } from '../renderer/lib/camelot.js';
 import { download } from './download.js';
-import { listDrives } from './drives.js';
+import { ejectDrive, listDrives } from './drives.js';
 import { UsbExport } from './export.js';
 import { Library, UserError } from './library.js';
 import { serveAudio } from './media.js';
@@ -242,7 +242,12 @@ const methods = {
   },
   cancelDownload: () => downloading?.cancel(),
   listDrives,
-  driveContent: (root) => onDrive(async () => (await openDrive(root)).load()),
+  driveContent: (root) => onDrive(async () => (await openDrive(root)).content()),
+  async ejectDrive(root) {
+    if (usb) throw new UserError('Espere a exportação terminar para ejetar.');
+    if (!(await listDrives()).some((d) => d.root === root)) throw new UserError('O pendrive não está mais conectado.');
+    if (!await ejectDrive(root)) throw new UserError('Algum programa está usando o pendrive. Feche-o e tente de novo.');
+  },
   planExport: (root, folders, extras) => onDrive(async () => (await openDrive(root)).plan(folders, extras)),
   startExport: (root, folders, extras) => onDrive(async () => {
     if (usb) throw new UserError('Já há uma exportação em andamento.');

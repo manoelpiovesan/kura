@@ -116,6 +116,7 @@ Click **Exportar**, or right-click a folder, then choose the drive and the folde
 - It must be FAT32. Kura never formats it.
 - It mirrors the selected folders. Exporting again copies only what changed and removes tracks that left the selection. Your other files on the drive are not touched.
 - A drive with a library made by rekordbox is refused, so nothing is lost. Use a separate one.
+- Choosing a drive shows what is already on it, by folder. Eject it with the button next to its name.
 - Cue points saved on the drive by the CDJ are kept, but the play history is not.
 - Most of the export time is the copy itself, so a fast drive makes a big difference.
 

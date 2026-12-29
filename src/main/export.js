@@ -215,15 +215,30 @@ export class UsbExport {
     if (!checkManifest(manifest)) {
       throw new UserError('O registro do Kura neste pendrive está danificado (PIONEER/kura.json).');
     }
+    let listed = [];
     if (pdb) {
       let foreign = true;
       try {
-        foreign = !saved || readTrackPaths(pdb).some((p) => !manifest.files[p]);
+        listed = readTrackPaths(pdb);
+        foreign = !saved || listed.some((p) => !manifest.files[p]);
       } catch { /* banco ilegível: não é do Kura */ }
       if (foreign) throw new UserError('Este pendrive já tem uma biblioteca feita por outro programa, como o rekordbox. Use um pendrive sem ela.');
     }
     this.old = manifest;
+    this.listed = listed;
     return { folders: manifest.folders, extras: manifest.extras };
+  }
+
+  /** Músicas que o CDJ encontra neste pendrive. `id` é nulo quando a original não está mais na coleção. */
+  async content() {
+    const saved = await this.load();
+    const tracks = this.listed.flatMap((device) => {
+      const { source, size, pending } = this.old.files[device];
+      if (pending) return [];
+      const at = source.lastIndexOf('/');
+      return [{ id: this.library.byPath.get(source)?.id ?? null, folder: source.slice(0, Math.max(0, at)), file: source.slice(at + 1), size }];
+    });
+    return { ...saved, tracks };
   }
 
   #signature(t, entry) {
