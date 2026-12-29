@@ -80,6 +80,13 @@ export function validateFolderName(raw) {
   return name;
 }
 
+// Aumentar quando a detecção mudar: as grades de versões anteriores são refeitas.
+const GRID = 2;
+
+// Antes de existir a marca, só uma correção à mão deixava mais de 3 casas decimais no primeiro tempo.
+const isManual = (grid) => Boolean(grid.manual || (!grid.v && Number(grid.first.toFixed(3)) !== grid.first));
+const isCurrent = (grid) => Boolean(grid && (grid.v === GRID || isManual(grid)));
+
 const isEmpty = (a) => !a.energy && !a.tags.length && !a.grid && !a.title && !a.artist;
 
 export function cleanTags(tags) {
@@ -146,7 +153,7 @@ export class Library {
       size: t.size, mtime: t.mtime, added: t.added,
       energy: a?.energy ?? 0, tags: a?.tags ?? [],
       customTitle: a?.title ?? '', customArtist: a?.artist ?? '',
-      bpm: a?.grid?.bpm ?? 0, first: a?.grid?.first ?? 0, key: a?.grid?.key ?? '', analyzed: Boolean(a?.grid),
+      bpm: a?.grid?.bpm ?? 0, first: a?.grid?.first ?? 0, key: a?.grid?.key ?? '', analyzed: isCurrent(a?.grid),
     };
   }
 
@@ -316,7 +323,8 @@ export class Library {
       throw new UserError(tr('error.analysis'));
     }
     return this.annotate([id], (a) => {
-      const kept = a.grid?.manual && !manual && !replace ? a.grid : { bpm, first, ...(manual && { manual: true }) };
+      const keep = a.grid && isManual(a.grid) && !manual && !replace;
+      const kept = keep ? { ...a.grid, manual: true } : { bpm, first, v: GRID, ...(manual && { manual: true }) };
       a.grid = { ...kept, key: key.slice(0, 4) };
     });
   }

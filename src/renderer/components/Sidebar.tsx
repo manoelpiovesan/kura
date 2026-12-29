@@ -4,7 +4,7 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
-import { analyzeFolder } from "@/lib/analyzer"
+import { analyzeFolder, folderAnalysis } from "@/lib/analyzer"
 import { openExport } from "@/lib/exporter"
 import { compare, number, parentOf } from "@/lib/format"
 import { t } from "@/lib/i18n"
@@ -102,6 +102,8 @@ export function Sidebar() {
     ])
 
   const real = menu !== ALL && menu !== LOOSE
+  useStore((s) => s.tracks) // o menu acompanha a análise
+  const { missing, ready } = folderAnalysis(menu)
   return (
     <aside className="flex min-h-0 flex-col border-r bg-sidebar">
       <div className="window-drag h-5 shrink-0" />
@@ -120,7 +122,8 @@ export function Sidebar() {
           <ContextMenuItem onClick={() => newFolder(real ? menu : "")}>{t(real ? "sidebar.newSubfolder" : "sidebar.newFolderMenu")}</ContextMenuItem>
           {real && <ContextMenuItem onClick={() => renameFolder(menu)}>{t("sidebar.renameMenu")}</ContextMenuItem>}
           {real && menu.includes("/") && <ContextMenuItem onClick={() => void moveFolder(menu, "")}>{t("sidebar.moveRoot")}</ContextMenuItem>}
-          {real && <ContextMenuItem onClick={() => analyzeFolder(menu)}>{t("sidebar.analyzeFolder")}</ContextMenuItem>}
+          {real && (missing.length > 0 || !ready.length) && <ContextMenuItem onClick={() => analyzeFolder(menu)}>{ready.length ? t("sidebar.analyzeMissing", { n: missing.length }) : t("sidebar.analyzeFolder")}</ContextMenuItem>}
+          {real && ready.length > 0 && <ContextMenuItem title={t("sidebar.reanalyzeHint")} onClick={() => analyzeFolder(menu, true)}>{t("sidebar.reanalyze")}</ContextMenuItem>}
           {real && <ContextMenuItem onClick={() => openExport(menu)}>{t("sidebar.exportMenu")}</ContextMenuItem>}
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => void reveal({ folder: real ? menu : "" })}>{t("sidebar.reveal")}</ContextMenuItem>

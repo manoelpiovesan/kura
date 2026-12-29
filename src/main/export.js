@@ -292,7 +292,7 @@ export class UsbExport {
       const item = { t, meta, device, copy, entry: { ...(copy ? { anlz: old?.anlz } : old), source: t.path, size: t.size, mtime: t.mtime, lead } };
       this.items.set(t.id, item);
       const analyzable = meta.duration > 0 && meta.duration <= MAX_ANALYSIS;
-      const grid = analyzable && !this.library.annotation(t)?.grid;
+      const grid = analyzable && !this.library.view(t).analyzed;
       const waves = analyzable && (copy || grid || item.entry.sig !== this.#signature(t, item.entry));
       if (copy) bytes += t.size;
       if (copy || waves) work.push({ id: t.id, lead, grid, waves });

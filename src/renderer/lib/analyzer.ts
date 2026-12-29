@@ -58,12 +58,19 @@ export function analyzeTracks(ids: number[], replace = false) {
   while (running < Math.min(PARALLEL, useAnalyzer.getState().queue.length)) void work()
 }
 
-/** Analisa em segundo plano o que falta na pasta e nas subpastas, sem refazer grades já corrigidas. */
-export function analyzeFolder(folder: string) {
-  const inside = [...useStore.getState().tracks.values()].filter((t) => t.folder === folder || t.folder.startsWith(`${folder}/`))
-  const missing = inside.filter((t) => !t.analyzed)
-  if (!missing.length) return void toast(tr(inside.length ? "analysis.allDone" : "analysis.emptyFolder"))
-  analyzeTracks(missing.map((t) => t.id))
+/** Músicas da pasta e das subpastas que podem ser analisadas, separadas entre as que faltam e as prontas. */
+export function folderAnalysis(folder: string) {
+  const inside = [...useStore.getState().tracks.values()].filter((t) => (t.folder === folder || t.folder.startsWith(`${folder}/`)) && canAnalyze(t.id))
+  const ids = (analyzed: boolean) => inside.filter((t) => t.analyzed === analyzed).map((t) => t.id)
+  return { missing: ids(false), ready: ids(true) }
+}
+
+/** Analisa a pasta em segundo plano: só o que falta ou, com `again`, tudo. Grades corrigidas à mão são mantidas. */
+export function analyzeFolder(folder: string, again = false) {
+  const { missing, ready } = folderAnalysis(folder)
+  const ids = again ? [...missing, ...ready] : missing
+  if (!ids.length) return void toast(tr("analysis.nothing"))
+  analyzeTracks(ids)
 }
 
 export function cancelAnalysis() {
