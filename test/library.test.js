@@ -174,6 +174,26 @@ test('grade corrigida à mão resiste a uma nova análise, que só atualiza o to
   assert.deepEqual(grid(), { bpm: 129, first: 0.2, key: 'C' });
 });
 
+test('grade de uma versão antiga é refeita, menos quando foi corrigida à mão', () => {
+  const { id } = get('solta.mp3');
+  lib.setAnalysis(id, { bpm: 128, first: 0.25, key: 'Am' });
+  assert.equal(note('solta.mp3').analyzed, true);
+  const grid = () => lib.annotation(get('solta.mp3')).grid;
+  const old = (first) => { lib.annotation(get('solta.mp3')).grid = { bpm: 128, first, key: 'Am' }; };
+
+  old(0.973);
+  assert.equal(note('solta.mp3').analyzed, false);
+  assert.equal(note('solta.mp3').bpm, 128);
+  lib.setAnalysis(id, { bpm: 128, first: 0.047, key: 'Am' });
+  assert.equal(grid().first, 0.047);
+  assert.equal(note('solta.mp3').analyzed, true);
+
+  old(1.8441538461538465);
+  assert.equal(note('solta.mp3').analyzed, true);
+  lib.setAnalysis(id, { bpm: 128, first: 0.047, key: 'C' });
+  assert.equal(grid().first, 1.8441538461538465);
+});
+
 test('editar muda título e artista nas anotações e renomeia o arquivo sem tocar no conteúdo', async () => {
   const { id, file } = get('solta.mp3');
   const before = await fs.readFile(lib.abs('solta.mp3'));

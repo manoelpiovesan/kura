@@ -1,7 +1,9 @@
 export type Track = {
   id: number; path: string; folder: string; file: string; ext: string
   size: number; mtime: number; added: number; energy: number; tags: string[]
-  bpm: number; first: number; key: string; analyzed: boolean
+  bpm: number; first: number; key: string
+  /** Falso também quando a grade é de uma versão antiga da detecção; ela aparece até ser refeita. */
+  analyzed: boolean
   customTitle: string; customArtist: string
 }
 export type Meta = { title: string; artist: string; album: string; duration: number }
