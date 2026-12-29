@@ -306,12 +306,18 @@ export class Library {
     });
   }
 
-  /** Guarda BPM, primeiro tempo do compasso (segundos) e tom. */
-  setAnalysis(id, { bpm, first, key }) {
+  /**
+   * Guarda BPM, primeiro tempo do compasso (segundos) e tom. Uma grade corrigida à mão (`manual`)
+   * só é trocada por outra correção ou com `replace`; sem isso, a análise atualiza apenas o tom.
+   */
+  setAnalysis(id, { bpm, first, key, manual = false, replace = false }) {
     if (!(bpm === 0 || (bpm >= 30 && bpm <= 300)) || !Number.isFinite(first) || first < 0 || typeof key !== 'string') {
       throw new UserError('Análise inválida. O BPM deve ficar entre 30 e 300.');
     }
-    return this.annotate([id], (a) => { a.grid = { bpm, first, key: key.slice(0, 4) }; });
+    return this.annotate([id], (a) => {
+      const kept = a.grid?.manual && !manual && !replace ? a.grid : { bpm, first, ...(manual && { manual: true }) };
+      a.grid = { ...kept, key: key.slice(0, 4) };
+    });
   }
 
   /**

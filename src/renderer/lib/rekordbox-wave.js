@@ -3,11 +3,12 @@
 // Adaptado de DJSync, Copyright (C) 2026 Pikkol0, GPL-3.0, https://github.com/Pikkol0/djsync
 // Os coeficientes vêm de lá: foram ajustados sobre arquivos gerados pelo rekordbox.
 
-import { ANALYSIS_RATE, fft } from './analysis.js';
+import { ANALYSIS_RATE, createFft } from './analysis.js';
 
 const RATE = 150; // pontos por segundo na waveform detalhada
 const HOP = ANALYSIS_RATE / RATE;
 const SIZE = 65536;
+const fft = createFft(SIZE);
 const PAD = 4096; // sobra de cada lado, para as bordas dos blocos não aparecerem
 const POINTS = Math.floor((SIZE - 2 * PAD) / HOP);
 
