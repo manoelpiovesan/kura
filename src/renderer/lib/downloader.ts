@@ -8,14 +8,18 @@ type State = {
   /** O primeiro da fila é o que está baixando. Cada item é um link ou `file:<id>` (arquivo original). */
   queue: string[]
   percent: number; done: Set<string>; failed: Map<string, string>
+  /** Download em andamento na janela de um site de download grátis. */
+  gate: { name: string; percent: number } | null
 }
 
-export const useDownload = create<State>(() => ({ queue: [], percent: 0, done: new Set(), failed: new Map() }))
+export const useDownload = create<State>(() => ({ queue: [], percent: 0, done: new Set(), failed: new Map(), gate: null }))
 
 window.api.on("download", (percent) => useDownload.setState({ percent: percent as number }))
 
 // Arquivo recolhido da janela de download grátis (Hypeddit e similares).
-window.api.on("gate", ({ added, skipped, error, mark }) => {
+window.api.on("gate", ({ added, skipped, error, mark, progress, name }) => {
+  if (progress !== undefined) return void useDownload.setState({ gate: { name: name ?? "", percent: progress } })
+  useDownload.setState({ gate: null })
   if (error) return void toast.error(error)
   if (added?.length) toast.success(added.length === 1 ? t("download.one", { name: added[0] }) : t("download.many", { n: added.length }))
   if (skipped?.length) toast(t("download.exists", { names: skipped.join(", ") }))

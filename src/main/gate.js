@@ -25,7 +25,8 @@ export const isAudio = (name) => AUDIO_EXTENSIONS.has(path.extname(name).slice(1
 
 /**
  * Trata os downloads da sessão: baixa para a pasta temporária e, se for áudio, move para `root()`
- * sem sobrescrever nada. `report` recebe { added, skipped } ou { error }.
+ * sem sobrescrever nada. `report` recebe { progress, name } durante o download e, no fim,
+ * { added, skipped } ou { error }.
  */
 export function captureDownloads(session, { root, tmp, report }) {
   session.on('will-download', (_event, item) => {
@@ -39,6 +40,13 @@ export function captureDownloads(session, { root, tmp, report }) {
     mkdirSync(tmp, { recursive: true });
     const file = path.join(tmp, `${randomUUID()}-${name}`);
     item.setSavePath(file);
+    report({ progress: 0, name });
+    let last = 0;
+    item.on('updated', () => {
+      const total = item.getTotalBytes();
+      const percent = total > 0 ? Math.min(99, Math.floor((item.getReceivedBytes() / total) * 100)) : 0;
+      if (percent !== last) report({ progress: (last = percent), name });
+    });
     item.on('done', async (_e, state) => {
       try {
         if (state !== 'completed') {

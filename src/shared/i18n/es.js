@@ -154,6 +154,7 @@ export default {
   'edit.clean': 'Quitar “free download”',
   'edit.done': 'Canción actualizada',
   'download.hint': 'Descargar de YouTube o SoundCloud',
+  'download.running': 'Descargando',
   'download.button': 'Descargar',
   'download.converting': 'Convirtiendo…',
   'download.waiting': '{n} en cola',

@@ -43,13 +43,15 @@ test('move o áudio baixado para a raiz, sem sobrescrever, e ignora o que não �
   const session = new EventEmitter();
   const reports = [];
   const done = () => new Promise((resolve) => { const wait = () => (reports.length ? resolve() : setTimeout(wait, 5)); wait(); });
-  captureDownloads(session, { root: () => root, tmp, report: (r) => reports.push(r) });
+  const progress = [];
+  captureDownloads(session, { root: () => root, tmp, report: (r) => (r.progress === undefined ? reports.push(r) : progress.push(r)) });
 
   const first = fakeItem('Faixa.wav', 'um');
   session.emit('will-download', {}, first);
   assert.ok(first.file.startsWith(tmp), 'o caminho é definido na hora');
   await first.finish();
   await done();
+  assert.deepEqual(progress[0], { progress: 0, name: 'Faixa.wav' });
   assert.deepEqual(reports.shift(), { added: ['Faixa.wav'], skipped: [] });
   assert.equal(await fs.readFile(path.join(root, 'Faixa.wav'), 'utf8'), 'um');
 

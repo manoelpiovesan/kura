@@ -87,7 +87,7 @@ declare global {
       on(channel: "error", fn: (text: string) => void): void
       on(channel: "download", fn: (percent: number) => void): void
       on(channel: "export", fn: (bytes: number) => void): void
-      on(channel: "gate", fn: (result: { added?: string[]; skipped?: string[]; error?: string; mark?: string }) => void): void
+      on(channel: "gate", fn: (result: { added?: string[]; skipped?: string[]; error?: string; mark?: string; progress?: number; name?: string }) => void): void
     }
   }
 }

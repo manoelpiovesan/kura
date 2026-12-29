@@ -235,6 +235,8 @@ function openGate(address, mark) {
       tmp: data('downloads'),
       report: (result) => {
         if (result.added?.length) refresh().catch(() => {});
+        // Barra de progresso no ícone da barra de tarefas; some quando o download termina.
+        win?.setProgressBar(result.progress === undefined ? -1 : result.progress / 100);
         send('gate', { ...result, mark: gateMark });
       },
     });
@@ -250,11 +252,18 @@ function openGate(address, mark) {
   gate.loadURL(address).catch(() => {});
 }
 
+/** Andamento do download: vai para a tela e para o ícone na barra de tarefas. */
+function progress(percent) {
+  send('download', percent);
+  win?.setProgressBar(percent / 100);
+}
+
 /** Só um download por vez; `start` devolve { done, cancel }. */
 async function runDownload(start) {
   if (downloading) throw new UserError(t('error.downloadBusy'));
   // Guarda o cancelamento antes de esperar o endereço do arquivo.
   downloading = { done: null, cancel: () => {} };
+  win?.setProgressBar(2); // indeterminada, até chegar o primeiro percentual
   try {
     downloading = await start();
     const result = await downloading.done;
@@ -262,6 +271,7 @@ async function runDownload(start) {
     return result;
   } finally {
     downloading = null;
+    win?.setProgressBar(-1);
   }
 }
 
@@ -296,7 +306,7 @@ const methods = {
     root: library.root,
     tmp: data('downloads'),
     jsRuntime: process.execPath,
-    onProgress: (percent) => send('download', percent),
+    onProgress: progress,
   })),
   /** O arquivo original que o artista liberou no SoundCloud. */
   downloadOriginal: (id, title) => runDownload(async () => downloadFile({
@@ -304,7 +314,7 @@ const methods = {
     title: String(title ?? ''),
     root: library.root,
     tmp: data('downloads'),
-    onProgress: (percent) => send('download', percent),
+    onProgress: progress,
   })),
   /** Lembra o que já foi baixado, para a tela Explorar marcar com um check. */
   markDownloaded(keys) {

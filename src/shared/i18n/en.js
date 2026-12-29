@@ -154,6 +154,7 @@ export default {
   'edit.clean': 'Remove “free download”',
   'edit.done': 'Track updated',
   'download.hint': 'Download from YouTube or SoundCloud',
+  'download.running': 'Downloading',
   'download.button': 'Download',
   'download.converting': 'Converting…',
   'download.waiting': '{n} in queue',

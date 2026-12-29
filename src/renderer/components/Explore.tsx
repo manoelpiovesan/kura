@@ -32,11 +32,16 @@ export function ModeSwitch() {
 
 /** Na biblioteca: aparece só enquanto há download, e leva à tela de explorar. */
 export function DownloadStatus() {
-  const { queue, percent } = useDownload()
-  if (!queue.length) return null
+  const { queue, percent, gate } = useDownload()
+  if (!queue.length && !gate) return null
+  // O download da fila tem prioridade; o da janela de download grátis aparece quando a fila está vazia.
+  const shown = queue.length ? percent : gate!.percent
   return (
-    <Button variant="ghost" size="sm" className="window-no-drag tabular-nums" onClick={() => set({ mode: "explore" })}>
-      <Loader2Icon className="animate-spin" />{Math.round(percent)}%{queue.length > 1 && ` · +${queue.length - 1}`}
+    <Button
+      variant="ghost" size="sm" className="window-no-drag tabular-nums text-primary" role="status" title={gate && !queue.length ? gate.name : undefined}
+      onClick={() => set({ mode: "explore" })}
+    >
+      <Loader2Icon className="animate-spin" />{t("download.running")} {Math.round(shown)}%{queue.length > 1 && ` · +${queue.length - 1}`}
     </Button>
   )
 }
@@ -317,6 +322,7 @@ export function Explore() {
           <h1 className="truncate text-[19px] leading-6 font-bold tracking-tight">{t("explore.title")}</h1>
           <p className="text-xs text-muted-foreground">{t("explore.subtitle")}</p>
         </div>
+        <DownloadStatus />
         <ModeSwitch />
       </header>
       <div className="flex shrink-0 items-center gap-3 px-[22px] py-2.5">
