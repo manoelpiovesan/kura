@@ -82,6 +82,13 @@ for (const [name, options] of [
   });
 }
 
+test('grade: a linha cai no ataque do bumbo, também quando ele abre a música', () => {
+  const zero = analyze(house({ bpm: 128, offset: 0, bass: 0.1 }), RATE);
+  assert.ok(zero.first < 0.006, `primeiro tempo ${zero.first}`);
+  const later = analyze(house({ bpm: 128, offset: 0.3, bass: 0.1 }), RATE);
+  assert.ok(gridError(later.first, 0.3, 128) < 0.006, `primeiro tempo ${later.first}`);
+});
+
 test('tom maior e menor', () => {
   assert.equal(detectKey(essentia, song({ bpm: 120, chord: [220, 261.63, 329.63] }), RATE), 'Am');
   assert.equal(detectKey(essentia, song({ bpm: 120, chord: [261.63, 329.63, 392] }), RATE), 'C');

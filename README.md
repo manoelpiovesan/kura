@@ -136,7 +136,7 @@ Tempo and beatgrid are estimated by Kura's own code, and the key by [Essentia](h
 
 **Check the results before you rely on them.** The first beat of the bar can be off, and key detection is the least reliable part. Tracks longer than 20 minutes are not analyzed.
 
-Grids you fix by hand are kept when you analyze a list or selection again; only **Analisar de novo**, under the zoomed view, replaces them.
+Grids you fix by hand are kept when you analyze a list or selection again; only **Analisar de novo**, under the zoomed view, replaces them. When a new version of Kura improves the detection, older grids are redone as you play, analyze or export those tracks.
 
 ## Downloading
 

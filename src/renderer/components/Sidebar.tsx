@@ -4,7 +4,7 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu"
-import { analyzeFolder } from "@/lib/analyzer"
+import { analyzeFolder, folderAnalysis } from "@/lib/analyzer"
 import { openExport } from "@/lib/exporter"
 import { compare, number, parentOf } from "@/lib/format"
 import {
@@ -101,6 +101,8 @@ export function Sidebar() {
     ])
 
   const real = menu !== ALL && menu !== LOOSE
+  useStore((s) => s.tracks) // o menu acompanha a análise
+  const { missing, ready } = folderAnalysis(menu)
   return (
     <aside className="flex min-h-0 flex-col border-r bg-sidebar">
       <div className="window-drag h-5 shrink-0" />
@@ -119,7 +121,8 @@ export function Sidebar() {
           <ContextMenuItem onClick={() => newFolder(real ? menu : "")}>{real ? "Nova subpasta…" : "Nova pasta…"}</ContextMenuItem>
           {real && <ContextMenuItem onClick={() => renameFolder(menu)}>Renomear…</ContextMenuItem>}
           {real && menu.includes("/") && <ContextMenuItem onClick={() => void moveFolder(menu, "")}>Mover para a pasta principal</ContextMenuItem>}
-          {real && <ContextMenuItem onClick={() => analyzeFolder(menu)}>Analisar pasta</ContextMenuItem>}
+          {real && (missing.length > 0 || !ready.length) && <ContextMenuItem onClick={() => analyzeFolder(menu)}>{ready.length ? `Analisar o que falta (${number(missing.length)})` : "Analisar pasta"}</ContextMenuItem>}
+          {real && ready.length > 0 && <ContextMenuItem title="As grades corrigidas à mão são mantidas" onClick={() => analyzeFolder(menu, true)}>Reanalisar pasta</ContextMenuItem>}
           {real && <ContextMenuItem onClick={() => openExport(menu)}>Exportar para pendrive…</ContextMenuItem>}
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => void reveal({ folder: real ? menu : "" })}>Abrir no gerenciador de arquivos</ContextMenuItem>
