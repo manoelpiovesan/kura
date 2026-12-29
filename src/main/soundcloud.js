@@ -1,5 +1,6 @@
-// Likes públicos do SoundCloud, pela mesma API que o site deles usa (não é uma API oficial).
+// Likes e músicas enviadas (públicos) do SoundCloud, pela mesma API que o site deles usa (não é uma API oficial).
 import { t } from '../shared/i18n/index.js';
+import { classifyLink } from '../shared/links.js';
 import { UserError } from './library.js';
 
 const API = 'https://api-v2.soundcloud.com';
@@ -14,6 +15,11 @@ export function parseUser(raw) {
   return name;
 }
 
+const buy = (track) => {
+  const link = track.purchase_url ? classifyLink(track.purchase_url) : null;
+  return link && { ...link, title: track.purchase_title ?? '' };
+};
+
 export function toTrack({ track }) {
   if (!track?.permalink_url || track.policy === 'BLOCK') return null;
   return {
@@ -25,6 +31,10 @@ export function toTrack({ track }) {
     url: track.permalink_url,
     // "SNIP": o SoundCloud só libera um trecho de 30 segundos.
     preview: track.policy === 'SNIP',
+    // O artista liberou o arquivo original para baixar.
+    file: track.downloadable === true && track.has_downloads_left !== false,
+    // Link de compra ou de download grátis que o artista colocou na música.
+    buy: buy(track),
   };
 }
 
@@ -67,15 +77,33 @@ export function createSoundCloud(fetcher = fetch) {
     }
   };
 
-  /** Uma página de likes. `next` é o valor devolvido pela página anterior. */
-  return async function likes(user, next) {
+  /** Uma página de likes ou das músicas enviadas. `next` é o valor devolvido pela página anterior. */
+  async function list(user, source, next) {
     let address = next;
     if (!address) {
       const profile = await api(`${API}/resolve?url=${encodeURIComponent(`https://soundcloud.com/${parseUser(user)}`)}`);
       if (profile.kind !== 'user') throw new UserError(t('error.soundcloudNotFound'));
-      address = `${API}/users/${profile.id}/likes?limit=50&linked_partitioning=1`;
+      address = `${API}/users/${profile.id}/${source === 'uploads' ? 'tracks' : 'likes'}?limit=50&linked_partitioning=1`;
     }
     const page = await api(address);
-    return { tracks: (page.collection ?? []).map(toTrack).filter(Boolean), next: page.next_href ?? null };
-  };
+    // Os likes vêm como { track }; as músicas enviadas vêm soltas.
+    const items = (page.collection ?? []).map((item) => (source === 'uploads' ? { track: item } : item));
+    return { tracks: items.map(toTrack).filter(Boolean), next: page.next_href ?? null };
+  }
+
+  /** Endereço temporário do arquivo original, quando o artista o liberou. */
+  async function original(id) {
+    if (!Number.isSafeInteger(id)) throw new UserError(t('error.badAddress'));
+    const reply = await api(`${API}/tracks/${id}/download`);
+    let url;
+    try {
+      url = new URL(reply.redirectUri);
+    } catch {
+      throw new UserError(t('error.originalUnavailable'));
+    }
+    if (url.protocol !== 'https:' || !/(^|\.)(sndcdn|soundcloud)\.com$/i.test(url.hostname)) throw new UserError(t('error.originalUnavailable'));
+    return url.href;
+  }
+
+  return { list, original };
 }

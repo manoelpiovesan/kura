@@ -9,13 +9,14 @@ import { camelot } from '../renderer/lib/camelot.js';
 import { isLanguage, setLanguage, t } from '../shared/i18n/index.js';
 import { cleanHidden } from '../shared/columns.js';
 import { loadConfig, startLanguage } from './config.js';
-import { download } from './download.js';
+import { download, downloadFile, searchYoutube } from './download.js';
 import { ejectDrive, listDrives } from './drives.js';
 import { UsbExport } from './export.js';
 import { Library, UserError } from './library.js';
 import { serveAudio } from './media.js';
 import { BUCKETS } from './pcm.js';
 import { deleteAppData } from './reset.js';
+import { classifyLink } from '../shared/links.js';
 import { createSoundCloud, parseUser } from './soundcloud.js';
 import { JsonStore } from './store.js';
 
@@ -40,7 +41,7 @@ let downloading;
 let usb; // exportação em andamento
 let askLanguage; // primeira abertura: ainda não há idioma salvo
 let resetting = false; // excluindo os dados: nada mais é gravado
-const soundcloudLikes = createSoundCloud();
+const soundcloud = createSoundCloud();
 let win;
 
 const send = (channel, payload) => {
@@ -218,6 +219,21 @@ async function openRoot(root) {
 
 const peaksFile = (t) => data('peaks', createHash('sha1').update(cacheKey(t)).digest('hex'));
 
+/** Só um download por vez; `start` devolve { done, cancel }. */
+async function runDownload(start) {
+  if (downloading) throw new UserError(t('error.downloadBusy'));
+  // Guarda o cancelamento antes de esperar o endereço do arquivo.
+  downloading = { done: null, cancel: () => {} };
+  try {
+    downloading = await start();
+    const result = await downloading.done;
+    await refresh();
+    return result;
+  } finally {
+    downloading = null;
+  }
+}
+
 const methods = {
   init() {
     loadMeta();
@@ -243,22 +259,27 @@ const methods = {
     if (key === 'sort' && typeof value?.key === 'string') config.sort = { key: value.key, dir: value.dir === -1 ? -1 : 1 };
     config.save();
   },
-  async download(url) {
-    if (downloading) throw new UserError(t('error.downloadBusy'));
-    downloading = download({
-      url,
-      root: library.root,
-      tmp: data('downloads'),
-      jsRuntime: process.execPath,
-      onProgress: (percent) => send('download', percent),
-    });
-    try {
-      const result = await downloading.done;
-      await refresh();
-      return result;
-    } finally {
-      downloading = null;
-    }
+  download: (url) => runDownload(() => download({
+    url,
+    root: library.root,
+    tmp: data('downloads'),
+    jsRuntime: process.execPath,
+    onProgress: (percent) => send('download', percent),
+  })),
+  /** O arquivo original que o artista liberou no SoundCloud. */
+  downloadOriginal: (id, title) => runDownload(async () => downloadFile({
+    url: await soundcloud.original(id),
+    title: String(title ?? ''),
+    root: library.root,
+    tmp: data('downloads'),
+    onProgress: (percent) => send('download', percent),
+  })),
+  searchYoutube: (query) => searchYoutube(query),
+  /** Abre no navegador do sistema um link de compra ou de download grátis. */
+  openLink(address) {
+    const link = classifyLink(String(address ?? ''));
+    if (!link) throw new UserError(t('error.badAddress'));
+    return shell.openExternal(link.url);
   },
   cancelDownload: () => downloading?.cancel(),
   listDrives,
@@ -297,8 +318,9 @@ const methods = {
     await current?.abort().catch(() => {}); // o pendrive pode já ter saído
   },
   soundcloudUser: () => config.soundcloudUser,
-  async soundcloudLikes(user, next) {
-    const page = await soundcloudLikes(user, next);
+  async soundcloudList(user, source, next) {
+    if (source !== 'likes' && source !== 'uploads') throw new UserError(t('error.badAddress'));
+    const page = await soundcloud.list(user, source, next);
     if (!next) {
       config.soundcloudUser = parseUser(user);
       config.save();
@@ -419,7 +441,7 @@ ipcMain.handle('call', async (_event, method, args) => {
 // ---- Protocolo app:// ----
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
-const CSP = "default-src 'self'; img-src 'self' data: https://*.sndcdn.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'";
+const CSP = "default-src 'self'; img-src 'self' data: https://*.sndcdn.com https://i.ytimg.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'";
 
 // A Essentia (WASM) precisa de "eval". A permissão vale só para o worker de análise, sem rede.
 const WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src data:";

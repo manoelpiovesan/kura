@@ -32,6 +32,8 @@ type State = {
   language: Language; theme: Theme
   /** Primeira abertura: a pergunta do idioma está na tela. */
   askLanguage: boolean
+  /** Biblioteca ou a tela de explorar e baixar. */
+  mode: "library" | "explore"
   /** Versão do app, mostrada no rodapé das configurações. */
   version: string
   settings: boolean
@@ -46,7 +48,7 @@ export const useStore = create<State>(() => ({
   keyNotation: "camelot", hidden: [],
   picked: new Set(), anchor: null, focus: null,
   picker: null, sheet: null, editing: null,
-  language: "pt", theme: "light", askLanguage: false, version: "", settings: false,
+  language: "pt", theme: "light", askLanguage: false, version: "", mode: "library", settings: false,
 }))
 
 const get = useStore.getState

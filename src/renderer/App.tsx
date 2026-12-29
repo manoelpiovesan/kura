@@ -2,7 +2,7 @@ import { useEffect } from "react"
 
 import { Toaster } from "@/components/ui/sonner"
 import { AnalysisProgress } from "./components/AnalysisProgress"
-import { DownloadDialog } from "./components/Download"
+import { Explore } from "./components/Explore"
 import { ExportDialog, ExportProgress } from "./components/Export"
 import { EditTrack } from "./components/EditTrack"
 import { Filters, Header } from "./components/Header"
@@ -37,7 +37,7 @@ function onKeyDown(e: KeyboardEvent) {
   const key = e.key.toLowerCase()
   const search = document.getElementById("search") as HTMLInputElement
 
-  if (s.picker || s.sheet || s.settings || s.askLanguage || target.closest("[role=menu]")) return
+  if (s.mode !== "library" || s.picker || s.sheet || s.settings || s.askLanguage || target.closest("[role=menu]")) return
   if (mod && key === "f") {
     e.preventDefault()
     return search.select()
@@ -73,24 +73,24 @@ function onKeyDown(e: KeyboardEvent) {
 }
 
 export function App() {
+  const mode = useStore((s) => s.mode)
   useEffect(() => {
     addEventListener("keydown", onKeyDown)
-    return () => removeEventListener("keydown", onKeyDown)
+    // Escolher uma pasta na barra lateral volta para a biblioteca.
+    const stop = useStore.subscribe((s, before) => { if (s.view !== before.view && s.mode === "explore") set({ mode: "library" }) })
+    return () => { removeEventListener("keydown", onKeyDown); stop() }
   }, [])
   return (
     <div className="grid h-full grid-cols-[236px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]">
       <Sidebar />
       <main className="flex min-h-0 min-w-0 flex-col">
-        <Header />
-        <Filters />
-        <TrackList />
+        {mode === "library" ? <><Header /><Filters /><TrackList /></> : <Explore />}
       </main>
       <Player />
       <AnalysisProgress />
       <ExportProgress />
       <PickerPopover />
       <SheetDialog />
-      <DownloadDialog />
       <ExportDialog />
       <EditTrack />
       <Toaster position="bottom-center" offset={164} containerAriaLabel={t("toast.region")} />
