@@ -12,53 +12,67 @@ const EDGES = [110, 200, 400, 1000, 3000, 6000];
 const BANDS = EDGES.length + 1;
 const BINS = 64; // divisões de uma batida
 
-/** FFT radix-2 no lugar. */
-function fft(re, im) {
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) {
-      let t = re[i]; re[i] = re[j]; re[j] = t;
-      t = im[i]; im[i] = im[j]; im[j] = t;
-    }
-  }
-  for (let len = 2; len <= n; len <<= 1) {
-    const ang = (-2 * Math.PI) / len;
-    const wr = Math.cos(ang);
-    const wi = Math.sin(ang);
-    for (let i = 0; i < n; i += len) {
-      let cr = 1;
-      let ci = 0;
-      for (let k = 0; k < len / 2; k++) {
-        const a = i + k;
-        const b = a + len / 2;
-        const xr = re[b] * cr - im[b] * ci;
-        const xi = re[b] * ci + im[b] * cr;
-        re[b] = re[a] - xr; im[b] = im[a] - xi;
-        re[a] += xr; im[a] += xi;
-        const next = cr * wr - ci * wi;
-        ci = cr * wi + ci * wr;
-        cr = next;
+/** FFT radix-2 no lugar, com os senos e cossenos já calculados para o tamanho dado. */
+function createFft(n) {
+  const cos = Float64Array.from({ length: n / 2 }, (_, k) => Math.cos((-2 * Math.PI * k) / n));
+  const sin = Float64Array.from({ length: n / 2 }, (_, k) => Math.sin((-2 * Math.PI * k) / n));
+  return (re, im) => {
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        let t = re[i]; re[i] = re[j]; re[j] = t;
+        t = im[i]; im[i] = im[j]; im[j] = t;
       }
     }
-  }
+    for (let half = 1; half < n; half <<= 1) {
+      const stride = n / (2 * half);
+      for (let i = 0; i < n; i += 2 * half) {
+        for (let k = 0; k < half; k++) {
+          const cr = cos[k * stride];
+          const ci = sin[k * stride];
+          const a = i + k;
+          const b = a + half;
+          const xr = re[b] * cr - im[b] * ci;
+          const xi = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - xr; im[b] = im[a] - xi;
+          re[a] += xr; im[a] += xi;
+        }
+      }
+    }
+  };
 }
 
 function spectra(samples, size, hop, each) {
   const window = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size));
+  const fft = createFft(size);
   const re = new Float64Array(size);
   const im = new Float64Array(size);
   const mag = new Float64Array(size / 2);
-  for (let start = 0, frame = 0; start + size <= samples.length; start += hop, frame++) {
+  // As amostras são reais, então cada FFT resolve dois quadros: um na parte real e outro na imaginária.
+  for (let start = 0, frame = 0; start + size <= samples.length; start += 2 * hop, frame += 2) {
+    const pair = start + hop + size <= samples.length;
     for (let i = 0; i < size; i++) {
       re[i] = samples[start + i] * window[i];
-      im[i] = 0;
+      im[i] = pair ? samples[start + hop + i] * window[i] : 0;
     }
     fft(re, im);
-    for (let k = 0; k < mag.length; k++) mag[k] = Math.hypot(re[k], im[k]);
+    for (let k = 0; k < mag.length; k++) {
+      const m = (size - k) % size;
+      const x = re[k] + re[m];
+      const y = im[k] - im[m];
+      mag[k] = 0.5 * Math.sqrt(x * x + y * y);
+    }
     each(mag, frame);
+    if (!pair) break;
+    for (let k = 0; k < mag.length; k++) {
+      const m = (size - k) % size;
+      const x = im[k] + im[m];
+      const y = re[m] - re[k];
+      mag[k] = 0.5 * Math.sqrt(x * x + y * y);
+    }
+    each(mag, frame + 1);
   }
 }
 

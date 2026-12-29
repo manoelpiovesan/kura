@@ -11,25 +11,24 @@ type Result = { bpm: number; first: number; key: string }
 // Sets muito longos não têm um andamento só e gastariam memória demais.
 const MAX_SECONDS = 20 * 60
 
-/** Fila de análise, uma música por vez para não pesar no computador. */
+// Músicas analisadas ao mesmo tempo. Cada uma fica inteira na memória, por isso o teto é baixo mesmo com muitos núcleos.
+const PARALLEL = Math.min(4, Math.max(1, Math.floor(navigator.hardwareConcurrency / 2)))
+
+/** Fila de análise; as que estão em andamento continuam nela até terminar. */
 export const useAnalyzer = create<{ queue: number[]; done: number; failed: number }>(() => ({ queue: [], done: 0, failed: 0 }))
 
 // Músicas em que o usuário pediu para trocar até a grade corrigida à mão.
 const replacing = new Set<number>()
 
-let worker: Worker | null = null
-let running = false
+/** Músicas em andamento. Cancelar troca o conjunto, e o que ainda estava rodando é descartado. */
+let active = new Set<number>()
+let running = 0
 
-function run(samples: Float32Array) {
-  worker ??= new Worker(new URL("./analysis.worker.ts", import.meta.url), { type: "module" })
+function run(worker: Worker, samples: Float32Array) {
   return new Promise<Result>((resolve, reject) => {
-    worker!.onmessage = (e: MessageEvent<Result>) => resolve(e.data)
-    worker!.onerror = (e) => {
-      worker?.terminate()
-      worker = null
-      reject(new Error(e.message))
-    }
-    worker!.postMessage(samples, [samples.buffer])
+    worker.onmessage = (e: MessageEvent<Result>) => resolve(e.data)
+    worker.onerror = (e) => reject(new Error(e.message))
+    worker.postMessage(samples, [samples.buffer])
   })
 }
 
@@ -45,7 +44,7 @@ export function analyzeTracks(ids: number[], replace = false) {
   if (ids.length && !fresh.length && !ids.some((id) => queue.includes(id))) toast("Músicas com mais de 20 minutos não são analisadas")
   if (replace) for (const id of fresh) replacing.add(id)
   useAnalyzer.setState({ queue: [...queue, ...fresh] })
-  void work()
+  while (running < Math.min(PARALLEL, useAnalyzer.getState().queue.length)) void work()
 }
 
 /** Analisa em segundo plano o que falta na pasta e nas subpastas, sem refazer grades já corrigidas. */
@@ -58,33 +57,46 @@ export function analyzeFolder(folder: string) {
 
 export function cancelAnalysis() {
   replacing.clear()
+  active = new Set()
   useAnalyzer.setState({ queue: [], done: 0, failed: 0 })
 }
 
+/** Analisa músicas da fila, uma após a outra, até não sobrar nenhuma livre. */
 async function work() {
-  if (running) return
-  running = true
-  while (useAnalyzer.getState().queue.length) {
-    const id = useAnalyzer.getState().queue[0]
+  running++
+  let worker: Worker | null = null
+  for (;;) {
+    const id = useAnalyzer.getState().queue.find((q) => !active.has(q))
+    if (id === undefined) break
+    const batch = active
+    batch.add(id)
     let ok = false
     try {
       if (useStore.getState().tracks.has(id)) {
-        const result = await run(await decodeMono(id))
+        const samples = await decodeMono(id)
+        worker ??= new Worker(new URL("./analysis.worker.ts", import.meta.url), { type: "module" })
+        const result = await run(worker, samples)
         // Cancelado no meio do caminho: descarta.
-        if (useAnalyzer.getState().queue[0] === id) patch(await call("setAnalysis", id, { ...result, replace: replacing.has(id) }))
+        if (batch === active) patch(await call("setAnalysis", id, { ...result, replace: replacing.has(id) }))
         ok = true
       }
     } catch {
-      ok = false
+      worker?.terminate()
+      worker = null
     }
-    const s = useAnalyzer.getState()
-    if (s.queue[0] === id) {
-      replacing.delete(id)
-      useAnalyzer.setState({ queue: s.queue.slice(1), done: s.done + 1, failed: s.failed + (ok ? 0 : 1) })
-    }
+    if (batch === active) finish(id, ok)
   }
-  const { failed } = useAnalyzer.getState()
-  if (failed) toast.error(`${plural(failed, "música não pôde ser analisada", "músicas não puderam ser analisadas")}`)
-  useAnalyzer.setState({ done: 0, failed: 0 })
-  running = false
+  worker?.terminate()
+  running--
+}
+
+function finish(id: number, ok: boolean) {
+  active.delete(id)
+  replacing.delete(id)
+  const s = useAnalyzer.getState()
+  const queue = s.queue.filter((q) => q !== id)
+  const failed = s.failed + (ok ? 0 : 1)
+  if (queue.length) return useAnalyzer.setState({ queue, done: s.done + 1, failed })
+  if (failed) toast.error(plural(failed, "música não pôde ser analisada", "músicas não puderam ser analisadas"))
+  useAnalyzer.setState({ queue, done: 0, failed: 0 })
 }
