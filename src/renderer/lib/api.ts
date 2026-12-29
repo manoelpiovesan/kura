@@ -49,10 +49,10 @@ type Api = {
   download(url: string): { added: string[]; skipped: string[] }
   cancelDownload(): void
   listDrives(): Drive[]
-  driveContent(root: string): { folders: string[]; extras: boolean; tracks: DriveTrack[] }
+  driveContent(root: string): { folders: string[]; excluded: string[]; extras: boolean; tracks: DriveTrack[] }
   ejectDrive(root: string): void
-  planExport(root: string, folders: string[], extras: boolean): Plan
-  startExport(root: string, folders: string[], extras: boolean): Plan
+  planExport(root: string, folders: string[], extras: boolean, excluded: string[]): Plan
+  startExport(root: string, folders: string[], extras: boolean, excluded: string[]): Plan
   exportTrack(id: number, waves: Waves | null): boolean
   finishExport(): number
   stopExport(): void

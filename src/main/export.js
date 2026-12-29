@@ -178,17 +178,19 @@ async function copyAudio(from, to, ext, onBlock) {
 }
 
 /** O registro vem do pendrive: nada nele pode apontar para fora das pastas que o Kura grava. */
-function checkManifest({ folders, files }) {
+function checkManifest({ folders, excluded, files }) {
   const safe = (p, start) => typeof p === 'string' && p.startsWith(start) && !/\\|(^|\/)\.\.?(\/|$)/.test(p);
-  return Array.isArray(folders) && folders.every((f) => typeof f === 'string') && files && typeof files === 'object'
+  return Array.isArray(folders) && folders.every((f) => typeof f === 'string') && Array.isArray(excluded) && excluded.every((f) => typeof f === 'string') && files && typeof files === 'object'
     && Object.entries(files).every(([device, f]) => safe(device, '/Contents/') && f && Number.isFinite(f.size)
       && (f.anlz === undefined || safe(f.anlz, '/PIONEER/USBANLZ/')) && (f.art === undefined || Number.isInteger(f.art)));
 }
 
 const day = (time) => new Date(time).toLocaleDateString('sv');
 
-export const inside = (folders, t) =>
-  folders.some((f) => (f === '.' ? !t.folder : t.folder === f || t.folder.startsWith(`${f}/`)));
+const covers = (f, t) => (f === '.' ? !t.folder : t.folder === f || t.folder.startsWith(`${f}/`));
+
+/** `excluded`: pastas (com as subpastas) tiradas da seleção, mesmo estando dentro de uma pasta marcada. */
+export const inside = (folders, t, excluded = []) => folders.some((f) => covers(f, t)) && !excluded.some((f) => covers(f, t));
 
 /**
  * root: raiz do pendrive.
@@ -207,7 +209,7 @@ export class UsbExport {
   /** O que o Kura gravou neste pendrive da última vez. Lança erro se houver uma biblioteca de outro programa. */
   async load() {
     const [saved, pdb] = await Promise.all([readOr(this.#abs(MANIFEST), null), readOr(this.#abs(PDB), null)]);
-    let manifest = { folders: [], extras: true, files: {} };
+    let manifest = { folders: [], excluded: [], extras: true, files: {} };
     try {
       if (saved) manifest = { ...manifest, ...JSON.parse(saved) };
     } catch {
@@ -227,7 +229,7 @@ export class UsbExport {
     }
     this.old = manifest;
     this.listed = listed;
-    return { folders: manifest.folders, extras: manifest.extras };
+    return { folders: manifest.folders, excluded: manifest.excluded, extras: manifest.extras };
   }
 
   /** Músicas que o CDJ encontra neste pendrive. `id` é nulo quando a original não está mais na coleção. */
@@ -247,15 +249,18 @@ export class UsbExport {
     return [WAVES, entry.lead, grid?.bpm ?? 0, grid?.first ?? 0].join(':');
   }
 
-  /** Calcula o que muda no pendrive, sem gravar nada. */
-  async plan(folders, extras) {
+  /**
+   * Calcula o que muda no pendrive, sem gravar nada. Com `folders` vazio, tudo o que o Kura gravou é removido.
+   */
+  async plan(folders, extras, excluded = []) {
     await this.load();
-    const tracks = [...this.library.tracks.values()].filter((t) => inside(folders, t));
+    const tracks = [...this.library.tracks.values()].filter((t) => inside(folders, t, excluded));
     const stamp = (f) => `${f.size}:${f.mtime}`;
     const bySource = new Map(Object.entries(this.old.files).map(([device, f]) => [f.source, device]));
     // Músicas movidas ou renomeadas no Kura são reencontradas por tamanho e data.
     const moved = new Map(Object.entries(this.old.files).filter(([, f]) => !this.library.byPath.has(f.source)).map(([device, f]) => [stamp(f), device]));
     this.folders = folders;
+    this.excluded = excluded;
     this.extras = extras;
     this.items = new Map();
     const skipped = [];
@@ -308,7 +313,7 @@ export class UsbExport {
   }
 
   #manifest(files) {
-    return write(this.#abs(MANIFEST), JSON.stringify({ app: 'kura', version: 1, folders: this.folders, extras: this.extras, files }));
+    return write(this.#abs(MANIFEST), JSON.stringify({ app: 'kura', version: 1, folders: this.folders, excluded: this.excluded, extras: this.extras, files }));
   }
 
   /** Registra o que será gravado antes de gravar: se algo der errado, a próxima exportação sabe o que é do Kura. */
