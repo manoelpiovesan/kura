@@ -45,9 +45,9 @@ async function setup(t) {
     thumbs: async (track) => ({ small: Buffer.from(`p${track.size}`), large: Buffer.from('g') }),
   });
   const id = (file) => [...library.tracks.values()].find((x) => x.file === file).id;
-  const run = async (folders, free) => {
+  const run = async (folders, free, excluded = []) => {
     const e = make(free);
-    const plan = await e.plan(folders, true);
+    const plan = await e.plan(folders, true, excluded);
     await e.start();
     for (const w of plan.work) {
       if (w.grid) library.setAnalysis(w.id, { bpm: 120, first: 0.5, key: 'Gm' });
@@ -149,6 +149,39 @@ test('exporta, reaproveita o que já está lá e remove só o que é do Kura', a
   assert.deepEqual((await files()).filter((f) => f.startsWith('Contents')), ['Contents/House/Deep/Três.wav', 'Contents/minha.txt', 'Contents/solta.wav']);
   assert.equal((await files()).filter((f) => f.startsWith('PIONEER/USBANLZ')).length, 4);
   assert.equal((await files()).filter((f) => f.startsWith('PIONEER/Artwork')).length, 4);
+});
+
+test('tirar uma subpasta de uma pasta marcada remove só ela, e a exclusão fica lembrada', async (t) => {
+  const { make, run, files, pdb } = await setup(t);
+  assert.equal((await run(['House'])).count, 2);
+
+  const removed = await run(['House'], undefined, ['House/Deep']);
+  assert.equal(removed.plan.removed, 1);
+  assert.equal(removed.plan.work.length, 0);
+  assert.deepEqual(readTrackPaths(await pdb()).length, 1);
+  assert.ok(!(await files()).some((f) => f.includes('Deep')));
+  assert.deepEqual((await make().content()).excluded, ['House/Deep']);
+
+  // Sem a exclusão, a subpasta volta a ser copiada.
+  const back = await run(['House'], undefined, []);
+  assert.equal(back.plan.work.length, 1);
+  assert.equal(back.count, 2);
+});
+
+test('sem pasta marcada, remove tudo o que é do Kura e deixa o resto do pendrive', async (t) => {
+  const { usb, run, files: listed, pdb } = await setup(t);
+  const files = async () => (await listed()).map((f) => f.replaceAll('\\', '/'));
+  await fs.mkdir(path.join(usb, 'Contents'));
+  await fs.writeFile(path.join(usb, 'Contents', 'minha.txt'), 'x');
+  assert.equal((await run(['House', '.'])).count, 3);
+
+  const none = await run([]);
+  assert.equal(none.plan.total, 0);
+  assert.equal(none.plan.removed, 3);
+  assert.equal(none.count, 0);
+  assert.deepEqual(readTrackPaths(await pdb()), []);
+  assert.deepEqual((await files()).filter((f) => f.startsWith('Contents')), ['Contents/minha.txt']);
+  assert.deepEqual((await files()).filter((f) => f.startsWith('PIONEER/USBANLZ') || f.startsWith('PIONEER/Artwork')), []);
 });
 
 test('mostra o que já está no pendrive, e só o que o CDJ encontra', async (t) => {
