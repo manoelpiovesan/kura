@@ -50,8 +50,8 @@ type Page = { tracks: Remote[]; next: string | null; loading: boolean; error: st
 const blank = (): Page => ({ tracks: [], next: null, loading: false, error: "", loaded: false })
 
 // Fora do componente para as listas continuarem lá quando o usuário volta à biblioteca.
-/** `search`: a música cujo nome está sendo procurado no YouTube. */
-const useExplore = create<{ tab: Source | "link"; user: string; likes: Page; uploads: Page; search: Remote | null }>(() => ({ tab: "likes", user: "", likes: blank(), uploads: blank(), search: null }))
+/** `search`: a música cujo nome está sendo procurado no YouTube. `bandcamp`: a música cujo áudio será baixado do Bandcamp. */
+const useExplore = create<{ tab: Source | "link"; user: string; likes: Page; uploads: Page; search: Remote | null; bandcamp: Remote | null }>(() => ({ tab: "likes", user: "", likes: blank(), uploads: blank(), search: null, bandcamp: null }))
 
 const queryOf = (track: Remote) => [track.artist, track.title].filter(Boolean).join(" - ")
 const requests: Record<Source, number> = { likes: 0, uploads: 0 }
@@ -109,6 +109,8 @@ function BuyLink({ buy, mark }: { buy: Buy; mark: string }) {
   )
 }
 
+const isBandcamp = (buy: Buy) => buy.name === "Bandcamp"
+
 function Thumb({ track }: { track: Remote }) {
   const [broken, setBroken] = useState(false)
   return (
@@ -135,7 +137,10 @@ function Row({ track }: { track: Remote }) {
       </div>
       <span className="w-12 text-right text-xs text-muted-foreground tabular-nums">{time(track.duration)}</span>
       <div className="flex shrink-0 items-center justify-end gap-1.5">
-        {track.buy && <BuyLink buy={track.buy} mark={track.url} />}
+        {track.buy && (isBandcamp(track.buy)
+          // Bandcamp não abre no navegador: um modal baixa o áudio direto.
+          ? <Button variant="outline" size="sm" title={t("explore.bandcampHint")} aria-label={t("explore.bandcampHint")} onClick={() => useExplore.setState({ bandcamp: track })}><DownloadIcon />{track.buy.name}</Button>
+          : <BuyLink buy={track.buy} mark={track.url} />)}
         {track.file && (
           <Job jobKey={fileKey(track.id)} run={() => enqueueFile(track.id, track.title)} icon={<FileAudioIcon />} label={t("explore.file")} hint={`${t("explore.fileHint")}: ${track.title}`} />
         )}
@@ -210,6 +215,40 @@ function YoutubeDialog() {
         {track && <YoutubeResults key={track.id} track={track} />}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => useExplore.setState({ search: null })}>{t("common.close")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Modal que baixa o áudio de uma música do Bandcamp, no lugar de abrir o site. */
+function BandcampDialog() {
+  const track = useExplore((s) => s.bandcamp)
+  const buy = track?.buy && isBandcamp(track.buy) ? track.buy : null
+  const album = buy ? /\/album\//.test(new URL(buy.url).pathname) : false
+  const close = () => useExplore.setState({ bandcamp: null })
+  return (
+    <Dialog open={buy !== null} onOpenChange={(open) => { if (!open) close() }}>
+      <DialogContent showCloseButton={false} className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t("explore.bandcampTitle")}</DialogTitle>
+          <DialogDescription className="truncate">{track?.title}</DialogDescription>
+        </DialogHeader>
+        {track && buy && (
+          <div className="grid gap-3 text-sm">
+            <p className="truncate text-xs text-muted-foreground" title={buy.url}>{buy.url}</p>
+            <p className="text-xs text-muted-foreground">{t("explore.bandcampNote")}</p>
+            {album && <p className="text-xs text-foreground">{t("explore.bandcampAlbum")}</p>}
+            <div className="flex items-center gap-2">
+              <Job jobKey={buy.url} run={() => enqueue(buy.url, track.url)} icon={<DownloadIcon />} label={t("download.button")} hint={`${t("explore.mp3")}: ${track.title}`} />
+              <Button variant="outline" size="sm" onClick={() => void call("openLink", buy.url).catch((err: Error) => toast.error(err.message))}>
+                <ExternalLinkIcon />{t("explore.bandcampOpen")}
+              </Button>
+            </div>
+          </div>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={close}>{t("common.close")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -346,6 +385,7 @@ export function Explore() {
       {tab === "link" ? <div className="min-h-0 flex-1 pt-2"><LinkForm /></div> : <Tracks source={tab} />}
       {busy && <Progress />}
       <YoutubeDialog />
+      <BandcampDialog />
     </>
   )
 }
