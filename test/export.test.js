@@ -147,6 +147,8 @@ test('exporta, reaproveita o que já está lá e remove só o que é do Kura', a
   // Marcar só uma pasta não tira o resto do pendrive.
   const kept = await run(['House/Deep']);
   assert.equal(kept.plan.removed, 0);
+  assert.equal(kept.plan.selected, 2); // só as da pasta marcada; as outras seguem no pendrive
+  assert.equal(kept.plan.total, 3);
   assert.equal(kept.count, 3);
 
   // Só a lixeira remove.

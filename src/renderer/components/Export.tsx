@@ -150,8 +150,9 @@ function Summary() {
   return (
     <div className="grid gap-1.5 text-xs text-muted-foreground">
       <p className="tabular-nums">
-        {[tr("count.tracks", { n: plan.total }), plan.bytes ? tr("export.toCopy", { size: bytes(plan.bytes) }) : tr("export.nothingToCopy"), plan.removed && tr("export.toRemove", { n: plan.removed })].filter(Boolean).join(" · ")}
+        {[tr("count.tracks", { n: plan.selected }), plan.bytes ? tr("export.toCopy", { size: bytes(plan.bytes) }) : tr("export.nothingToCopy"), plan.removed && tr("export.toRemove", { n: plan.removed })].filter(Boolean).join(" · ")}
       </p>
+      {plan.total > plan.selected && <p>{tr("export.keeping", { n: plan.total - plan.selected })}</p>}
       {plan.total === 0 && plan.removed > 0 && <p role="alert" className="text-destructive">{tr("export.removeAll")}</p>}
       {!plan.fits && <p role="alert" className="text-destructive">{tr("export.noSpace")}</p>}
       {recent.length > 0 && <p title={recent.join("\n")}>{tr("export.recent", { n: recent.length })}</p>}

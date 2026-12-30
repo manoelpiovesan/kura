@@ -230,6 +230,7 @@ export default {
   'export.toCopy': '{size} por copiar',
   'export.nothingToCopy': 'nada que copiar',
   'export.undoRemove': 'Deshacer: mantener {name} en la memoria',
+  'export.keeping': '{n} que ya están en la memoria siguen ahí',
   'export.leaving': 'Sale de la memoria',
   'export.removeFolder': 'Quitar {name} de la memoria',
   'export.removeAll': 'Se quitará todo lo que Kura grabó en esta memoria. Tu música en el equipo no cambia.',

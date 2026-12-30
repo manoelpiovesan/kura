@@ -267,6 +267,7 @@ export class UsbExport {
     this.excluded = excluded;
     this.extras = extras;
     this.items = new Map();
+    this.picked = 0;
     const skipped = [];
     const recent = [];
     const accepted = [];
@@ -294,6 +295,7 @@ export class UsbExport {
           taken.add(device.toLowerCase());
         } while (await fs.lstat(this.#abs(device)).then(() => true, () => false)); // arquivo do usuário: usa outro nome
       }
+      if (picked.has(t.id)) this.picked++;
       const old = this.old.files[device];
       if (old && !picked.has(t.id) && !old.pending) {
         // Fora da seleção: o que está gravado continua valendo, mesmo que o arquivo tenha mudado no computador.
@@ -318,7 +320,7 @@ export class UsbExport {
     const needed = bytes + work.length * 400 * 1024;
     const free = await this.free();
     this.pruneFirst = needed > free;
-    return { total: this.items.size, bytes, work, skipped, recent, removed: this.removed.length, fits: needed <= free + freed };
+    return { total: this.items.size, selected: this.picked, bytes, work, skipped, recent, removed: this.removed.length, fits: needed <= free + freed };
   }
 
   #manifest(files) {

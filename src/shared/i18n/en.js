@@ -230,6 +230,7 @@ export default {
   'export.toCopy': '{size} to copy',
   'export.nothingToCopy': 'nothing to copy',
   'export.undoRemove': 'Undo: keep {name} on the drive',
+  'export.keeping': '{n} already on the drive stay there',
   'export.leaving': 'Leaves the drive',
   'export.removeFolder': 'Remove {name} from the drive',
   'export.removeAll': 'Everything Kura wrote to this drive will be removed. Your music on the computer is not changed.',
