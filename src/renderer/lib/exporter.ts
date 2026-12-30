@@ -5,7 +5,7 @@ import { createAnalyst } from "./analyzer"
 import { call, type Drive, type DriveTrack, type Plan } from "./api"
 import { decodeMono } from "./audio-data"
 import { t } from "./i18n"
-import { LOOSE, patch, useStore } from "./store"
+import { patch } from "./store"
 
 type State = {
   open: boolean
@@ -15,10 +15,12 @@ type State = {
   content: DriveTrack[] | null
   /** Pendrive sendo ejetado. */
   ejecting: string | null
-  /** Pastas marcadas; cada uma inclui as subpastas. */
+  /** Pastas marcadas para copiar ou atualizar; cada uma inclui as subpastas. O que já está no pendrive fica lá. */
   folders: string[]
   /** Pastas tiradas de dentro de uma pasta marcada (e as subpastas delas). */
   excluded: string[]
+  /** Pastas mandadas para a lixeira: saem do pendrive na próxima exportação. */
+  removals: string[]
   extras: boolean
   plan: Plan | null; error: string
   running: {
@@ -31,13 +33,13 @@ type State = {
 }
 
 export const useExport = create<State>(() => ({
-  open: false, drives: null, root: null, content: null, ejecting: null, folders: [], excluded: [], extras: true, plan: null, error: "", running: null,
+  open: false, drives: null, root: null, content: null, ejecting: null, folders: [], excluded: [], removals: [], extras: true, plan: null, error: "", running: null,
 }))
 const get = useExport.getState
 const set = useExport.setState
 
 export function openExport(folder?: string) {
-  set({ open: true, root: null, content: null, plan: null, error: "", folders: folder ? [folder] : [], excluded: [], extras: true })
+  set({ open: true, root: null, content: null, plan: null, error: "", folders: folder ? [folder] : [], excluded: [], removals: [], extras: true })
   void refreshDrives()
 }
 
@@ -55,6 +57,8 @@ export async function refreshDrives() {
 const covers = (parent: string, folder: string) => parent === folder || folder.startsWith(`${parent}/`)
 export const isIncluded = (folders: string[], folder: string) => folders.some((f) => covers(f, folder))
 export const isExcluded = (excluded: string[], folder: string) => excluded.some((f) => covers(f, folder))
+/** Vai sair do pendrive: a pasta, ou uma pasta acima dela, está na lixeira. */
+export const isRemoved = (removals: string[], folder: string) => removals.some((f) => covers(f, folder))
 /** Vai para o pendrive: marcada (direta ou por uma pasta acima) e não excluída. */
 export const isSelected = (folders: string[], excluded: string[], folder: string) => isIncluded(folders, folder) && !isExcluded(excluded, folder)
 
@@ -69,11 +73,8 @@ export async function chooseDrive(root: string) {
   try {
     const saved = await call("driveContent", root)
     if (get().root !== root) return
-    // O que já estava no pendrive continua marcado, junto com o que a pessoa acabou de escolher.
-    const known = new Set([...useStore.getState().folders, LOOSE])
-    const all = [...new Set([...get().folders, ...saved.folders.filter((f) => known.has(f))])]
-    const chosen = all.filter((f) => !all.some((o) => o !== f && covers(o, f)))
-    set({ folders: chosen, excluded: tidy(chosen, saved.excluded.filter((f) => known.has(f))), extras: saved.extras, content: saved.tracks })
+    // O que já está no pendrive fica lá sem precisar de marca: as pastas marcadas são só o que copiar ou atualizar.
+    set({ extras: saved.extras, content: saved.tracks })
     await updatePlan()
   } catch (err) {
     if (get().root === root) set({ error: (err as Error).message })
@@ -95,11 +96,19 @@ export async function ejectDrive(root: string) {
 }
 
 /**
- * Marca ou desmarca uma pasta. Desmarcar uma pasta que vem de uma pasta acima a exclui; desmarcar uma
- * exportada faz o pendrive perdê-la na próxima exportação.
+ * Marca ou desmarca uma pasta para copiar ou atualizar. Desmarcar nunca tira nada do pendrive (isso é a
+ * lixeira); desmarcar uma pasta que vem de uma pasta acima a exclui da seleção.
  */
 export function toggleFolder(folder: string) {
-  const { folders, excluded } = get()
+  const { folders, excluded, removals } = get()
+  if (isRemoved(removals, folder) && !removals.includes(folder)) return // dentro de uma pasta na lixeira
+  if (removals.includes(folder)) {
+    set({ removals: removals.filter((r) => r !== folder) })
+    void updatePlan()
+    return
+  }
+  // Marcar uma pasta tira da lixeira o que há dentro dela.
+  if (removals.some((r) => covers(folder, r))) set({ removals: removals.filter((r) => !covers(folder, r)) })
   if (excluded.includes(folder)) {
     set({ excluded: excluded.filter((e) => e !== folder) })
   } else if (isExcluded(excluded, folder)) {
@@ -114,6 +123,19 @@ export function toggleFolder(folder: string) {
   void updatePlan()
 }
 
+/** Manda uma pasta para a lixeira (ou tira de lá): ela sai do pendrive na próxima exportação. */
+export function removeFolder(folder: string) {
+  const { folders, excluded, removals } = get()
+  if (removals.includes(folder)) {
+    set({ removals: removals.filter((r) => r !== folder) })
+  } else if (!isRemoved(removals, folder)) {
+    const rest = folders.filter((f) => !covers(folder, f))
+    const gone = isIncluded(rest, folder) ? [...excluded.filter((e) => !covers(folder, e)), folder] : excluded.filter((e) => !covers(folder, e))
+    set({ folders: rest, excluded: tidy(rest, gone), removals: [...removals.filter((r) => !covers(folder, r)), folder] })
+  }
+  void updatePlan()
+}
+
 export function setExtras(extras: boolean) {
   set({ extras })
   void updatePlan()
@@ -121,13 +143,13 @@ export function setExtras(extras: boolean) {
 
 let turn = 0
 async function updatePlan() {
-  const { root, folders, excluded, extras, content } = get()
+  const { root, folders, excluded, removals, extras, content } = get()
   const mine = ++turn
   set({ plan: null, error: "" })
-  // Sem pasta marcada só há o que fazer se já existe algo gravado pelo Kura: removê-lo.
+  // Sem pasta marcada só há o que fazer se já existe algo gravado pelo Kura: mantê-lo ou removê-lo.
   if (!root || (!folders.length && !content?.length)) return
   try {
-    const plan = await call("planExport", root, folders, extras, excluded)
+    const plan = await call("planExport", root, folders, extras, excluded, removals)
     if (mine === turn) set({ plan })
   } catch (err) {
     if (mine === turn) set({ error: (err as Error).message })
@@ -149,7 +171,7 @@ window.api.on("export", (copied) => set((s) => {
 }))
 
 export async function startExport() {
-  const { root, folders, excluded, extras, running } = get()
+  const { root, folders, excluded, removals, extras, running } = get()
   if (!root || running) return
   set({ running: { done: 0, total: 0, stopping: false, copied: 0, bytes: 0, left: null }, open: false })
   const analyst = createAnalyst()
@@ -167,7 +189,7 @@ export async function startExport() {
   }
   const checkStop = () => { if (get().running!.stopping) throw new Error("cancelled") }
   try {
-    const { work, bytes } = await call("startExport", root, folders, extras, excluded)
+    const { work, bytes } = await call("startExport", root, folders, extras, excluded, removals)
     set((s) => ({ running: { ...s.running!, total: work.length, bytes } }))
     startedAt = Date.now()
     let next = prepare(work[0])

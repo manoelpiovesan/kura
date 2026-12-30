@@ -33,7 +33,8 @@ export type Drive = { root: string; name: string; type: string; readable: boolea
 /** Música que já está no pendrive; `id` nulo quando a original saiu da coleção. */
 export type DriveTrack = { id: number | null; folder: string; file: string; size: number }
 export type Plan = {
-  total: number; bytes: number; removed: number; fits: boolean
+  /** Músicas no pendrive depois da exportação; `selected`: as das pastas marcadas. */
+  total: number; selected: number; /** Que serão convertidas para 24 bits na cópia. */ converted: number; bytes: number; removed: number; fits: boolean
   /** Músicas a copiar ou a analisar de novo. */
   work: { id: number; lead: number; grid: boolean; waves: boolean }[]
   /** Formatos que nenhum CDJ toca, e os que só tocam nos modelos recentes. */
@@ -51,8 +52,8 @@ type Api = {
   listDrives(): Drive[]
   driveContent(root: string): { folders: string[]; excluded: string[]; extras: boolean; tracks: DriveTrack[] }
   ejectDrive(root: string): void
-  planExport(root: string, folders: string[], extras: boolean, excluded: string[]): Plan
-  startExport(root: string, folders: string[], extras: boolean, excluded: string[]): Plan
+  planExport(root: string, folders: string[], extras: boolean, excluded: string[], removals: string[]): Plan
+  startExport(root: string, folders: string[], extras: boolean, excluded: string[], removals: string[]): Plan
   exportTrack(id: number, waves: Waves | null): boolean
   finishExport(): number
   stopExport(): void
