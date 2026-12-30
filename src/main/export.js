@@ -250,15 +250,19 @@ export class UsbExport {
   }
 
   /**
-   * Calcula o que muda no pendrive, sem gravar nada. Com `folders` vazio, tudo o que o Kura gravou é removido.
+   * Calcula o que muda no pendrive, sem gravar nada. `folders` (menos `excluded`) são as pastas a copiar ou
+   * atualizar. O que o Kura já gravou continua no pendrive, a não ser que esteja em `removals`.
    */
-  async plan(folders, extras, excluded = []) {
+  async plan(folders, extras, excluded = [], removals = []) {
     await this.load();
-    const tracks = [...this.library.tracks.values()].filter((t) => inside(folders, t, excluded));
     const stamp = (f) => `${f.size}:${f.mtime}`;
     const bySource = new Map(Object.entries(this.old.files).map(([device, f]) => [f.source, device]));
     // Músicas movidas ou renomeadas no Kura são reencontradas por tamanho e data.
     const moved = new Map(Object.entries(this.old.files).filter(([, f]) => !this.library.byPath.has(f.source)).map(([device, f]) => [stamp(f), device]));
+    const all = [...this.library.tracks.values()];
+    const picked = new Set(all.filter((t) => inside(folders, t, excluded)).map((t) => t.id));
+    // Já no pendrive e fora da seleção: fica como está, sem copiar nem analisar de novo.
+    const tracks = all.filter((t) => picked.has(t.id) || ((bySource.has(t.path) || moved.has(stamp(t))) && !removals.some((f) => covers(f, t))));
     this.folders = folders;
     this.excluded = excluded;
     this.extras = extras;
@@ -291,6 +295,11 @@ export class UsbExport {
         } while (await fs.lstat(this.#abs(device)).then(() => true, () => false)); // arquivo do usuário: usa outro nome
       }
       const old = this.old.files[device];
+      if (old && !picked.has(t.id) && !old.pending) {
+        // Fora da seleção: o que está gravado continua valendo, mesmo que o arquivo tenha mudado no computador.
+        this.items.set(t.id, { t, meta, device, copy: false, entry: { ...old, source: t.path } });
+        continue;
+      }
       const onDrive = old && !old.pending && await fs.stat(this.#abs(device)).then((s) => s.size, () => -1);
       const copy = !(onDrive === t.size && old.size === t.size && old.mtime === t.mtime);
       const lead = await leadTime(this.library.abs(t.path), t.ext);

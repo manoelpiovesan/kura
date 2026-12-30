@@ -45,9 +45,9 @@ async function setup(t) {
     thumbs: async (track) => ({ small: Buffer.from(`p${track.size}`), large: Buffer.from('g') }),
   });
   const id = (file) => [...library.tracks.values()].find((x) => x.file === file).id;
-  const run = async (folders, free, excluded = []) => {
+  const run = async (folders, free, excluded = [], removals = []) => {
     const e = make(free);
-    const plan = await e.plan(folders, true, excluded);
+    const plan = await e.plan(folders, true, excluded, removals);
     await e.start();
     for (const w of plan.work) {
       if (w.grid) library.setAnalysis(w.id, { bpm: 120, first: 0.5, key: 'Gm' });
@@ -144,38 +144,51 @@ test('exporta, reaproveita o que já está lá e remove só o que é do Kura', a
   assert.equal(moved.plan.work.length, 0);
   assert.equal(moved.plan.removed, 0);
 
-  const last = await run(['House/Deep']);
-  assert.equal(last.plan.removed, 1);
-  assert.deepEqual((await files()).filter((f) => f.startsWith('Contents')), ['Contents/House/Deep/Três.wav', 'Contents/minha.txt', 'Contents/solta.wav']);
-  assert.equal((await files()).filter((f) => f.startsWith('PIONEER/USBANLZ')).length, 4);
-  assert.equal((await files()).filter((f) => f.startsWith('PIONEER/Artwork')).length, 4);
+  // Marcar só uma pasta não tira o resto do pendrive.
+  const kept = await run(['House/Deep']);
+  assert.equal(kept.plan.removed, 0);
+  assert.equal(kept.count, 3);
+
+  // Só a lixeira remove.
+  const last = await run([], undefined, [], ['House/Deep']);
+  assert.equal(last.plan.removed, 2);
+  assert.deepEqual((await files()).map((f) => f.replaceAll('\\', '/')).filter((f) => f.startsWith('Contents')), ['Contents/House/Um_ dois_.wav', 'Contents/minha.txt']);
+  assert.equal((await files()).map((f) => f.replaceAll('\\', '/')).filter((f) => f.startsWith('PIONEER/USBANLZ')).length, 2);
+  assert.equal((await files()).map((f) => f.replaceAll('\\', '/')).filter((f) => f.startsWith('PIONEER/Artwork')).length, 2);
 });
 
-test('tirar uma subpasta de uma pasta marcada remove só ela, e a exclusão fica lembrada', async (t) => {
+test('tirar uma subpasta da seleção não a remove; a lixeira remove só ela', async (t) => {
   const { make, run, files, pdb } = await setup(t);
   assert.equal((await run(['House'])).count, 2);
 
-  const removed = await run(['House'], undefined, ['House/Deep']);
+  const unselected = await run(['House'], undefined, ['House/Deep']);
+  assert.equal(unselected.plan.removed, 0);
+  assert.equal(unselected.count, 2);
+
+  const removed = await run(['House'], undefined, ['House/Deep'], ['House/Deep']);
   assert.equal(removed.plan.removed, 1);
   assert.equal(removed.plan.work.length, 0);
   assert.deepEqual(readTrackPaths(await pdb()).length, 1);
   assert.ok(!(await files()).some((f) => f.includes('Deep')));
-  assert.deepEqual((await make().content()).excluded, ['House/Deep']);
 
-  // Sem a exclusão, a subpasta volta a ser copiada.
+  // Fora da lixeira e dentro da seleção, a subpasta volta a ser copiada.
   const back = await run(['House'], undefined, []);
   assert.equal(back.plan.work.length, 1);
   assert.equal(back.count, 2);
 });
 
-test('sem pasta marcada, remove tudo o que é do Kura e deixa o resto do pendrive', async (t) => {
+test('sem pasta marcada nada sai; com tudo na lixeira, remove o que é do Kura e deixa o resto do pendrive', async (t) => {
   const { usb, run, files: listed, pdb } = await setup(t);
   const files = async () => (await listed()).map((f) => f.replaceAll('\\', '/'));
   await fs.mkdir(path.join(usb, 'Contents'));
   await fs.writeFile(path.join(usb, 'Contents', 'minha.txt'), 'x');
   assert.equal((await run(['House', '.'])).count, 3);
 
-  const none = await run([]);
+  const same = await run([]);
+  assert.equal(same.plan.removed, 0);
+  assert.equal(same.count, 3);
+
+  const none = await run([], undefined, [], ['House', '.']);
   assert.equal(none.plan.total, 0);
   assert.equal(none.plan.removed, 3);
   assert.equal(none.count, 0);
@@ -235,7 +248,7 @@ test('exportação interrompida continua de onde parou', async (t) => {
   await e.abort();
   assert.equal(Buffer.compare(await pdb(), before), 0);
   const next = await run(['House']);
-  assert.equal(next.count, 2);
+  assert.equal(next.count, 3); // as duas de House e a que já estava no pendrive
   assert.ok(next.plan.bytes < plan.bytes);
 });
 
@@ -266,12 +279,12 @@ test('pendrive cheio: libera antes o que saiu da seleção, e segue válido se p
   const { make, run, files } = await setup(t);
   await run(['.']);
   const e = make(409_800);
-  const plan = await e.plan(['House/Deep'], true);
+  const plan = await e.plan(['House/Deep'], true, [], ['.']);
   assert.equal(plan.fits, true);
   await e.start();
   assert.ok(!(await files()).includes('Contents/solta.wav'));
   await e.abort();
-  assert.equal((await run(['House/Deep'])).count, 1);
+  assert.equal((await run(['House/Deep'], undefined, [], ['.'])).count, 1);
   assert.equal((await make(10).plan(['House'], true)).fits, false);
 });
 

@@ -51,8 +51,8 @@ type Api = {
   listDrives(): Drive[]
   driveContent(root: string): { folders: string[]; excluded: string[]; extras: boolean; tracks: DriveTrack[] }
   ejectDrive(root: string): void
-  planExport(root: string, folders: string[], extras: boolean, excluded: string[]): Plan
-  startExport(root: string, folders: string[], extras: boolean, excluded: string[]): Plan
+  planExport(root: string, folders: string[], extras: boolean, excluded: string[], removals: string[]): Plan
+  startExport(root: string, folders: string[], extras: boolean, excluded: string[], removals: string[]): Plan
   exportTrack(id: number, waves: Waves | null): boolean
   finishExport(): number
   stopExport(): void
