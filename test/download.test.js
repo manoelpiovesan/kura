@@ -5,12 +5,13 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { checkUrl, download, downloadFile, fileName, parseSearch, ytDlpArgs } from '../src/main/download.js';
 
-test('só aceita links do YouTube e do SoundCloud', () => {
+test('só aceita links do YouTube, do SoundCloud e do Bandcamp', () => {
   assert.equal(checkUrl(' youtu.be/abc '), 'https://youtu.be/abc');
   assert.ok(checkUrl('https://music.youtube.com/watch?v=a'));
   assert.ok(checkUrl('https://on.soundcloud.com/xyz'));
+  assert.ok(checkUrl('https://artista.bandcamp.com/track/faixa'));
   for (const bad of ['', 'https://example.com/a', 'https://youtube.com.evil.com/a', '--exec=rm', 'file:///etc/passwd']) {
-    assert.throws(() => checkUrl(bad), /YouTube ou do SoundCloud/, bad);
+    assert.throws(() => checkUrl(bad), /YouTube, do SoundCloud ou do Bandcamp/, bad);
   }
 });
 

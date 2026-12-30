@@ -18,7 +18,7 @@ import { serveAudio } from './media.js';
 import { BUCKETS } from './pcm.js';
 import { deleteAppData } from './reset.js';
 import { classifyLink } from '../shared/links.js';
-import { createSoundCloud, parseUser } from './soundcloud.js';
+import { createSoundCloud, parseUser, trackPage } from './soundcloud.js';
 import { JsonStore } from './store.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -309,13 +309,21 @@ const methods = {
     onProgress: progress,
   })),
   /** O arquivo original que o artista liberou no SoundCloud. */
-  downloadOriginal: (id, title) => runDownload(async () => downloadFile({
-    url: await soundcloud.original(id),
-    title: String(title ?? ''),
-    root: library.root,
-    tmp: data('downloads'),
-    onProgress: progress,
-  })),
+  downloadOriginal: async (id, title, page) => {
+    try {
+      return await runDownload(async () => downloadFile({
+        url: await soundcloud.original(id),
+        title: String(title ?? ''),
+        root: library.root,
+        tmp: data('downloads'),
+        onProgress: progress,
+      }));
+    } catch (err) {
+      // Sem conta, abre a música numa janela do Kura: depois do login, o "Download file" do site vai para a pasta raiz.
+      if (err.login) openGate(trackPage(page), String(page));
+      throw err;
+    }
+  },
   /** Lembra o que já foi baixado, para a tela Explorar marcar com um check. */
   markDownloaded(keys) {
     config.downloaded = remember(Array.isArray(config.downloaded) ? config.downloaded : [], keys);
