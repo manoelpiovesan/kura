@@ -288,8 +288,10 @@ export class UsbExport {
     const moved = new Map(Object.entries(this.old.files).filter(([, f]) => !this.library.byPath.has(f.source)).map(([device, f]) => [stamp(f), device]));
     const all = [...this.library.tracks.values()];
     const picked = new Set(all.filter((t) => inside(folders, t, excluded)).map((t) => t.id));
-    // Já no pendrive e fora da seleção: fica como está, sem copiar nem analisar de novo.
-    const tracks = all.filter((t) => picked.has(t.id) || ((bySource.has(t.path) || moved.has(stamp(t))) && !removals.some((f) => covers(f, t))));
+    // Já no pendrive e fora da seleção: fica como está, sem copiar nem analisar de novo. Cópia que ficou
+    // pela metade numa exportação interrompida não conta: se a pasta não está marcada, ela é descartada.
+    const done = (device) => device !== undefined && !this.old.files[device].pending;
+    const tracks = all.filter((t) => picked.has(t.id) || ((done(bySource.get(t.path)) || done(moved.get(stamp(t)))) && !removals.some((f) => covers(f, t))));
     this.folders = folders;
     this.excluded = excluded;
     this.extras = extras;

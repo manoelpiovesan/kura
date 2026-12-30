@@ -251,6 +251,11 @@ test('exportação interrompida continua de onde parou', async (t) => {
   await e.track(plan.work[0].id, null);
   await e.abort();
   assert.equal(Buffer.compare(await pdb(), before), 0);
+
+  // Marcando outra pasta, a cópia que ficou pela metade é descartada em vez de terminada.
+  const other = await make().plan(['.'], true);
+  assert.equal(other.bytes, 0);
+  assert.equal(other.removed, 1);
   const next = await run(['House']);
   assert.equal(next.count, 3); // as duas de House e a que já estava no pendrive
   assert.ok(next.plan.bytes < plan.bytes);
