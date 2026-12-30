@@ -1,4 +1,4 @@
-// Baixa do YouTube e do SoundCloud com o yt-dlp instalado no computador.
+// Baixa do YouTube, do SoundCloud e do Bandcamp com o yt-dlp instalado no computador.
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -9,9 +9,9 @@ import { pipeline } from 'node:stream/promises';
 import { t } from '../shared/i18n/index.js';
 import { moveFile, UserError } from './library.js';
 
-const HOSTS = ['youtube.com', 'youtu.be', 'soundcloud.com'];
+const HOSTS = ['youtube.com', 'youtu.be', 'soundcloud.com', 'bandcamp.com'];
 
-/** Aceita só endereços do YouTube e do SoundCloud. */
+/** Aceita só endereços do YouTube, do SoundCloud e do Bandcamp. */
 export function checkUrl(raw) {
   const text = String(raw ?? '').trim();
   let url;

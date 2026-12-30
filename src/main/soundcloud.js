@@ -38,6 +38,18 @@ export function toTrack({ track }) {
   };
 }
 
+/** Página de uma música no SoundCloud (a única que a janela de login abre); lança erro para outro endereço. */
+export function trackPage(address) {
+  let url;
+  try {
+    url = new URL(String(address ?? ''));
+  } catch {
+    throw new UserError(t('error.badAddress'));
+  }
+  if (url.protocol !== 'https:' || !/^(www\.)?soundcloud\.com$/i.test(url.hostname)) throw new UserError(t('error.badAddress'));
+  return url.href;
+}
+
 export function createSoundCloud(fetcher = fetch) {
   let clientId;
 
@@ -73,7 +85,7 @@ export function createSoundCloud(fetcher = fetch) {
         continue;
       }
       if (response.status === 404) throw new UserError(t('error.soundcloudNotFound'));
-      throw new UserError(t('error.soundcloudRefused', { status: String(response.status) }));
+      throw Object.assign(new UserError(t('error.soundcloudRefused', { status: String(response.status) })), { status: response.status });
     }
   };
 
@@ -94,7 +106,14 @@ export function createSoundCloud(fetcher = fetch) {
   /** Endereço temporário do arquivo original, quando o artista o liberou. */
   async function original(id) {
     if (!Number.isSafeInteger(id)) throw new UserError(t('error.badAddress'));
-    const reply = await api(`${API}/tracks/${id}/download`);
+    let reply;
+    try {
+      reply = await api(`${API}/tracks/${id}/download`);
+    } catch (err) {
+      // O arquivo original só é liberado para quem entrou numa conta do SoundCloud.
+      if (err.status === 401) throw Object.assign(new UserError(t('error.originalLogin')), { login: true });
+      throw err;
+    }
     let url;
     try {
       url = new URL(reply.redirectUri);

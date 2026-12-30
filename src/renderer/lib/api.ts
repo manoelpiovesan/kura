@@ -59,7 +59,7 @@ type Api = {
   abortExport(): void
   soundcloudUser(): string
   soundcloudList(user: string, source: Source, next?: string): { tracks: Remote[]; next: string | null }
-  downloadOriginal(id: number, title: string): { added: string[]; skipped: string[] }
+  downloadOriginal(id: number, title: string, page: string): { added: string[]; skipped: string[] }
   searchYoutube(query: string): YoutubeResult[]
   markDownloaded(keys: string[]): void
   openGate(url: string, mark: string): void

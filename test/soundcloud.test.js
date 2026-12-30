@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createSoundCloud, parseUser } from '../src/main/soundcloud.js';
+import { createSoundCloud, parseUser, trackPage } from '../src/main/soundcloud.js';
 
 test('nome de usuário ou endereço do perfil', () => {
   assert.equal(parseUser(' https://soundcloud.com/meu-nome/likes '), 'meu-nome');
@@ -75,4 +75,22 @@ test('endereço do arquivo original só vale em sndcdn.com e soundcloud.com', as
   }
   await assert.rejects(createSoundCloud(fake({})).original(5), /Não encontrado|não/i);
   await assert.rejects(createSoundCloud(fake({})).original('5'), /Endereço inválido/);
+});
+
+test('arquivo original sem login do SoundCloud: avisa que precisa de conta', async () => {
+  const id = 'a'.repeat(32);
+  const sc = createSoundCloud(async (url) => {
+    const reply = (body, status = 200) => ({ ok: status < 300, status, json: async () => body, text: async () => body });
+    if (url === 'https://soundcloud.com/') return reply('<script src="https://a-v2.sndcdn.com/assets/1.js"></script>');
+    if (url.includes('sndcdn')) return reply(`client_id:"${id}"`);
+    return reply({}, 401);
+  });
+  await assert.rejects(sc.original(5), (err) => err.login === true && /conta/.test(err.message));
+});
+
+test('a janela de login só abre páginas do SoundCloud', () => {
+  assert.equal(trackPage('https://soundcloud.com/a/b'), 'https://soundcloud.com/a/b');
+  for (const bad of ['http://soundcloud.com/a', 'https://soundcloud.com.evil.example/a', 'file:///c:/x', '', undefined]) {
+    assert.throws(() => trackPage(bad), /Endereço inválido/, String(bad));
+  }
 });
