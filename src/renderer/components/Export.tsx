@@ -1,10 +1,10 @@
 import { useEffect, useMemo } from "react"
-import { CheckIcon, EjectIcon, Loader2Icon, Trash2Icon, UsbIcon } from "lucide-react"
+import { CheckIcon, EjectIcon, Loader2Icon, Trash2Icon, Undo2Icon, UsbIcon } from "lucide-react"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { cancelExport, chooseDrive, ejectDrive, isExcluded, isSelected, openExport, refreshDrives, setExtras, startExport, toggleFolder, useExport } from "@/lib/exporter"
+import { cancelExport, chooseDrive, ejectDrive, isExcluded, isRemoved, isSelected, openExport, refreshDrives, removeFolder, setExtras, startExport, toggleFolder, useExport } from "@/lib/exporter"
 import { bytes, compare, longTime, number, parentOf } from "@/lib/format"
 import { t as tr } from "@/lib/i18n"
 import { folderName, LOOSE, selectCounts, useStore } from "@/lib/store"
@@ -93,6 +93,7 @@ function Folders() {
   const counts = useStore(selectCounts)
   const chosen = useExport((s) => s.folders)
   const excluded = useExport((s) => s.excluded)
+  const removals = useExport((s) => s.removals)
   const content = useExport((s) => s.content)
   const tracks = useStore((s) => s.tracks)
   // Quantas músicas de cada pasta, contando as subpastas, já estão no pendrive.
@@ -108,10 +109,11 @@ function Folders() {
   const row = (folder: string, depth: number) => {
     const selected = isSelected(chosen, excluded, folder)
     // Dentro de uma pasta excluída: só volta quando a pasta de cima voltar.
-    const blocked = isExcluded(excluded, folder) && !excluded.includes(folder)
+    const gone = isRemoved(removals, folder)
+    const blocked = (isExcluded(excluded, folder) && !excluded.includes(folder)) || (gone && !removals.includes(folder))
     const total = counts.get(folder) ?? 0
     const there = exported.get(folder) ?? 0
-    const leaving = there > 0 && !selected
+    const leaving = there > 0 && gone
     return (
       <label key={folder} className="flex h-7 items-center gap-2 rounded-md pr-2 text-[13px] hover:bg-foreground/5" style={{ paddingLeft: 8 + depth * 16 }}>
         <input type="checkbox" className="accent-primary" checked={selected} disabled={blocked} onChange={() => toggleFolder(folder)} />
@@ -122,13 +124,13 @@ function Folders() {
             {there > 0 ? tr("export.partial", { there, total }) : number(total)}
           </>}
         </span>
-        {there > 0 && selected && (
+        {there > 0 && (!gone || removals.includes(folder)) && (
           <Button
             type="button" variant="ghost" size="icon-xs" className="-mr-1 text-muted-foreground hover:text-destructive"
-            title={tr("export.removeFolder", { name: folderName(folder) })} aria-label={tr("export.removeFolder", { name: folderName(folder) })}
-            onClick={(e) => { e.preventDefault(); toggleFolder(folder) }}
+            title={tr(leaving ? "export.undoRemove" : "export.removeFolder", { name: folderName(folder) })} aria-label={tr(leaving ? "export.undoRemove" : "export.removeFolder", { name: folderName(folder) })}
+            onClick={(e) => { e.preventDefault(); removeFolder(folder) }}
           >
-            <Trash2Icon />
+            {leaving ? <Undo2Icon /> : <Trash2Icon />}
           </Button>
         )}
       </label>
@@ -148,9 +150,11 @@ function Summary() {
   return (
     <div className="grid gap-1.5 text-xs text-muted-foreground">
       <p className="tabular-nums">
-        {[tr("count.tracks", { n: plan.total }), plan.bytes ? tr("export.toCopy", { size: bytes(plan.bytes) }) : tr("export.nothingToCopy"), plan.removed && tr("export.toRemove", { n: plan.removed })].filter(Boolean).join(" · ")}
+        {[tr("count.tracks", { n: plan.selected }), plan.bytes ? tr("export.toCopy", { size: bytes(plan.bytes) }) : tr("export.nothingToCopy"), plan.removed && tr("export.toRemove", { n: plan.removed })].filter(Boolean).join(" · ")}
       </p>
-      {!folders.length && plan.removed > 0 && <p role="alert" className="text-destructive">{tr("export.removeAll")}</p>}
+      {plan.converted > 0 && <p>{tr("export.converting", { n: plan.converted })}</p>}
+      {plan.total > plan.selected && <p>{tr("export.keeping", { n: plan.total - plan.selected })}</p>}
+      {plan.total === 0 && plan.removed > 0 && <p role="alert" className="text-destructive">{tr("export.removeAll")}</p>}
       {!plan.fits && <p role="alert" className="text-destructive">{tr("export.noSpace")}</p>}
       {recent.length > 0 && <p title={recent.join("\n")}>{tr("export.recent", { n: recent.length })}</p>}
       {skipped.length > 0 && (
@@ -190,7 +194,7 @@ export function ExportDialog() {
         <Summary />
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => useExport.setState({ open: false })}>{tr("common.close")}</Button>
-          <Button type="button" variant={!folders.length && onlyRemoving ? "destructive" : "default"} disabled={!ready} onClick={() => void startExport()}>{tr(onlyRemoving ? "export.apply" : "export.button")}</Button>
+          <Button type="button" variant={plan?.total === 0 && onlyRemoving ? "destructive" : "default"} disabled={!ready} onClick={() => void startExport()}>{tr(onlyRemoving ? "export.apply" : "export.button")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

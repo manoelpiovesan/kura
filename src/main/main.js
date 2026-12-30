@@ -348,13 +348,13 @@ const methods = {
     if (!(await listDrives()).some((d) => d.root === root)) throw new UserError(t('error.driveGone'));
     if (!await ejectDrive(root)) throw new UserError(t('error.driveInUse'));
   },
-  planExport: (root, folders, extras, excluded) => onDrive(async () => (await openDrive(root)).plan(folders, extras, excluded ?? [])),
-  startExport: (root, folders, extras, excluded) => onDrive(async () => {
+  planExport: (root, folders, extras, excluded, removals) => onDrive(async () => (await openDrive(root)).plan(folders, extras, excluded ?? [], removals ?? [])),
+  startExport: (root, folders, extras, excluded, removals) => onDrive(async () => {
     if (usb) throw new UserError(t('error.exportBusy'));
     const next = await openDrive(root);
     usb = next;
     try {
-      const plan = await next.plan(folders, extras, excluded ?? []);
+      const plan = await next.plan(folders, extras, excluded ?? [], removals ?? []);
       if (!plan.fits) throw new UserError(t('error.noFit'));
       await next.start();
       return plan;
