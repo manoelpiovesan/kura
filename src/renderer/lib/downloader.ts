@@ -32,6 +32,8 @@ window.api.on("gate", ({ added, skipped, error, mark, progress, name }) => {
 let running = false
 // Nome da música de cada arquivo original na fila, para nomear o arquivo se o servidor não disser.
 const titles = new Map<string, string>()
+// Página da música no SoundCloud, aberta numa janela quando o arquivo original pede login.
+const pages = new Map<string, string>()
 // Música do SoundCloud a marcar como baixada quando o item vem de outra fonte (resultado do YouTube).
 const marks = new Map<string, string>()
 
@@ -51,8 +53,9 @@ export function enqueue(url: string, mark?: string) {
   add(url)
 }
 
-export function enqueueFile(id: number, title: string) {
+export function enqueueFile(id: number, title: string, page: string) {
   titles.set(fileKey(id), title)
+  pages.set(fileKey(id), page)
   add(fileKey(id))
 }
 
@@ -69,7 +72,7 @@ async function work() {
     const key = useDownload.getState().queue[0]
     useDownload.setState({ percent: 0 })
     try {
-      const { added, skipped } = key.startsWith("file:") ? await call("downloadOriginal", Number(key.slice(5)), titles.get(key) ?? "") : await call("download", key)
+      const { added, skipped } = key.startsWith("file:") ? await call("downloadOriginal", Number(key.slice(5)), titles.get(key) ?? "", pages.get(key) ?? "") : await call("download", key)
       const finished = [key, marks.get(key)].filter((k): k is string => Boolean(k))
       useDownload.setState((s) => ({ done: new Set([...s.done, ...finished]) }))
       // Guarda no disco: o check continua depois de fechar o app.
@@ -82,6 +85,7 @@ async function work() {
       toast.error(message)
     }
     titles.delete(key)
+    pages.delete(key)
     marks.delete(key)
     useDownload.setState((s) => ({ queue: s.queue.slice(1) }))
   }

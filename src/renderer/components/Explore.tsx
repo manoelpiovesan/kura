@@ -142,7 +142,7 @@ function Row({ track }: { track: Remote }) {
           ? <Button variant="outline" size="sm" title={t("explore.bandcampHint")} aria-label={t("explore.bandcampHint")} onClick={() => useExplore.setState({ bandcamp: track })}><DownloadIcon />{track.buy.name}</Button>
           : <BuyLink buy={track.buy} mark={track.url} />)}
         {track.file && (
-          <Job jobKey={fileKey(track.id)} run={() => enqueueFile(track.id, track.title)} icon={<FileAudioIcon />} label={t("explore.file")} hint={`${t("explore.fileHint")}: ${track.title}`} />
+          <Job jobKey={fileKey(track.id)} run={() => enqueueFile(track.id, track.title, track.url)} icon={<FileAudioIcon />} label={t("explore.file")} hint={`${t("explore.fileHint")}: ${track.title}`} />
         )}
         {/* Sem o arquivo original (ou com loja que só vende), procura a música no YouTube. */}
         {(!track.file || track.buy?.name === "Beatport") && (
@@ -229,17 +229,24 @@ function BandcampDialog() {
   const close = () => useExplore.setState({ bandcamp: null })
   return (
     <Dialog open={buy !== null} onOpenChange={(open) => { if (!open) close() }}>
-      <DialogContent showCloseButton={false} className="sm:max-w-md">
+      <DialogContent showCloseButton={false} className="sm:max-w-md [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle>{t("explore.bandcampTitle")}</DialogTitle>
-          <DialogDescription className="truncate">{track?.title}</DialogDescription>
         </DialogHeader>
         {track && buy && (
-          <div className="grid gap-3 text-sm">
-            <p className="truncate text-xs text-muted-foreground" title={buy.url}>{buy.url}</p>
-            <p className="text-xs text-muted-foreground">{t("explore.bandcampNote")}</p>
-            {album && <p className="text-xs text-foreground">{t("explore.bandcampAlbum")}</p>}
-            <div className="flex items-center gap-2">
+          <div className="grid min-w-0 gap-3">
+            <div className="flex min-w-0 items-center gap-3 rounded-lg bg-muted/50 p-2">
+              <Thumb track={track} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium" title={track.title}>{track.title}</p>
+                <p className="truncate text-xs text-muted-foreground">{track.artist}</p>
+                <p className="truncate text-xs text-muted-foreground" title={buy.url}>{buy.name} · {buy.url.replace(/^https?:\/\//, "")}</p>
+              </div>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{time(track.duration)}</span>
+            </div>
+            <p className="text-xs break-words text-muted-foreground">{t("explore.bandcampNote")}</p>
+            {album && <p className="text-xs break-words text-foreground">{t("explore.bandcampAlbum")}</p>}
+            <div className="flex flex-wrap items-center gap-2">
               <Job jobKey={buy.url} run={() => enqueue(buy.url, track.url)} icon={<DownloadIcon />} label={t("download.button")} hint={`${t("explore.mp3")}: ${track.title}`} />
               <Button variant="outline" size="sm" onClick={() => void call("openLink", buy.url).catch((err: Error) => toast.error(err.message))}>
                 <ExternalLinkIcon />{t("explore.bandcampOpen")}

@@ -292,6 +292,7 @@ export default {
   'error.soundcloudUser': 'Digite seu nome de usuário do SoundCloud, como aparece no endereço do perfil.',
   'error.soundcloudOffline': 'Sem resposta do SoundCloud. Confira sua internet.',
   'error.soundcloudChanged': 'Não consegui acessar o SoundCloud. O site pode ter mudado.',
+  'error.originalLogin': 'O SoundCloud só libera o arquivo original para quem entrou numa conta. Abri a música numa janela do Kura: entre na sua conta e use "Download file"; o arquivo vai para a pasta raiz.',
   'error.originalUnavailable': 'O artista não liberou o arquivo original desta música.',
   'error.gateNotAudio': 'O download \"{name}\" foi cancelado porque não é um arquivo de áudio.',
   'error.badAddress': 'Endereço inválido.',
