@@ -152,6 +152,7 @@ function Summary() {
       <p className="tabular-nums">
         {[tr("count.tracks", { n: plan.selected }), plan.bytes ? tr("export.toCopy", { size: bytes(plan.bytes) }) : tr("export.nothingToCopy"), plan.removed && tr("export.toRemove", { n: plan.removed })].filter(Boolean).join(" · ")}
       </p>
+      {plan.converted > 0 && <p>{tr("export.converting", { n: plan.converted })}</p>}
       {plan.total > plan.selected && <p>{tr("export.keeping", { n: plan.total - plan.selected })}</p>}
       {plan.total === 0 && plan.removed > 0 && <p role="alert" className="text-destructive">{tr("export.removeAll")}</p>}
       {!plan.fits && <p role="alert" className="text-destructive">{tr("export.noSpace")}</p>}

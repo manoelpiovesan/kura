@@ -231,6 +231,7 @@ export default {
   'export.nothingToCopy': 'nothing to copy',
   'export.undoRemove': 'Undo: keep {name} on the drive',
   'export.keeping': '{n} already on the drive stay there',
+  'export.converting': { one: '{n} track above 24 bits will be converted to 24 bits in the copy (shown with [24bits] in the title).', other: '{n} tracks above 24 bits will be converted to 24 bits in the copy (shown with [24bits] in the title).' },
   'export.leaving': 'Leaves the drive',
   'export.removeFolder': 'Remove {name} from the drive',
   'export.removeAll': 'Everything Kura wrote to this drive will be removed. Your music on the computer is not changed.',

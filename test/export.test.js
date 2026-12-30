@@ -103,7 +103,9 @@ test('formatos: o que toca, o que só toca nos novos e o que fica de fora', () =
   assert.equal(check('flac'), 'new');
   assert.equal(check('wav', { sampleRate: 96000 }), 'new');
   assert.match(check('ogg'), /OGG/);
-  assert.match(check('wav', { bits: 32 }), /32 bits/);
+  assert.equal(check('wav', { bits: 32 }), 'ok'); // o WAV é convertido para 24 bits na cópia
+  assert.match(check('flac', { bits: 32 }), /32 bits/);
+  assert.match(check('aiff', { bits: 32 }), /32 bits/);
   assert.match(check('wav', {}, 5e9), /4 GB/);
 });
 
@@ -310,4 +312,46 @@ test('encontra os pendrives do Linux e do Windows', () => {
   assert.deepEqual(parseWindows('{"DeviceID":"E:","VolumeName":"SET","FileSystem":"FAT32"}'), [{ root: 'E:\\', name: 'SET (E:)', type: 'FAT32' }]);
   assert.deepEqual(parseWindows(''), []);
   assert.equal(isReadable('FAT32') && !isReadable('NTFS') && !isReadable('exfat'), true);
+});
+
+test('WAV de 32 bits é convertido para 24 na cópia, com [24bits] no título, e não é copiado de novo', async (t) => {
+  const { music, usb, library, files, pdb } = await setup(t);
+  const frames = 4000;
+  const body = Buffer.alloc(frames * 8);
+  for (let i = 0; i < frames * 2; i++) body.writeFloatLE(Math.sin(i / 20) * 0.5, i * 4);
+  const fmt = Buffer.alloc(16);
+  Object.entries({ 0: [3, 2], 2: [2, 2], 4: [48000, 4], 8: [48000 * 8, 4], 12: [8, 2], 14: [32, 2] }).forEach(([at, [v, n]]) => (n === 2 ? fmt.writeUInt16LE(v, Number(at)) : fmt.writeUInt32LE(v, Number(at))));
+  const chunk = (name, data) => Buffer.concat([Buffer.from(name), Buffer.from(Uint32Array.of(data.length).buffer), data]);
+  await fs.writeFile(path.join(music, 'f32.wav'), chunk('RIFF', Buffer.concat([Buffer.from('WAVE'), chunk('fmt ', fmt), chunk('data', body)])));
+  await fs.writeFile(path.join(music, 'f32.flac'), 'flac');
+  await library.scan();
+
+  const meta = (track) => ({ ...META, bits: track.file.startsWith('f32') ? 32 : 16 });
+  const make = () => new UsbExport({
+    root: usb, library, metaOf: async (track) => meta(track), keyName: () => '6A', free: async () => 1e9, thumbs: async () => null,
+  });
+  const run = async () => {
+    const e = make();
+    const plan = await e.plan(['.'], true);
+    await e.start();
+    for (const w of plan.work) await e.track(w.id, null);
+    return { plan, count: await e.finish() };
+  };
+
+  const first = await run();
+  assert.equal(first.plan.converted, 1);
+  assert.deepEqual(first.plan.skipped.map((s) => [s.file, s.reason]), [['f32.flac', 'CDJs não tocam áudio de 32 bits']]);
+  const copy = await fs.readFile(path.join(usb, 'Contents/f32.wav'));
+  assert.equal(copy.readUInt16LE(34), 24);
+  assert.equal(copy.length, 44 + frames * 2 * 3);
+  assert.ok((await pdb()).includes(encodeString('f32 [24bits]')));
+  assert.ok(!(await files()).some((f) => f.endsWith('.kura-tmp')));
+  assert.equal((await fs.stat(path.join(music, 'f32.wav'))).size, 44 + frames * 8); // o original não muda
+
+  // Na próxima, o arquivo de 24 bits que já está lá vale: nada é copiado nem convertido.
+  const again = await run();
+  assert.equal(again.plan.bytes, 0);
+  assert.equal(again.plan.converted, 0);
+  assert.equal(again.count, first.count);
+  assert.equal((await fs.stat(path.join(usb, 'Contents/f32.wav'))).size, copy.length);
 });

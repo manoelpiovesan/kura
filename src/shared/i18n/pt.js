@@ -231,6 +231,7 @@ export default {
   'export.nothingToCopy': 'nada a copiar',
   'export.undoRemove': 'Desfazer: manter {name} no pendrive',
   'export.keeping': '{n} que já estão no pendrive continuam lá',
+  'export.converting': { one: '{n} música acima de 24 bits será convertida para 24 bits na cópia (aparece com [24bits] no título).', other: '{n} músicas acima de 24 bits serão convertidas para 24 bits na cópia (aparecem com [24bits] no título).' },
   'export.leaving': 'Sai do pendrive',
   'export.removeFolder': 'Remover {name} do pendrive',
   'export.removeAll': 'Tudo o que o Kura gravou neste pendrive será removido. Suas músicas no computador não mudam.',

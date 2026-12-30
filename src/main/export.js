@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { locale, t as tr } from '../shared/i18n/index.js';
+import { convertedSize, convertTo24, inspectWav } from './convert24.js';
 import { UserError } from './library.js';
 import { anlzFolder, beatGrid, buildAnlz } from './rekordbox/anlz.js';
 import { buildPdb, readTrackPaths } from './rekordbox/pdb.js';
@@ -19,6 +20,8 @@ const PDB = '/PIONEER/rekordbox/export.pdb';
 const WAVES = 1; // aumentar quando o cálculo das waveforms mudar, para refazer as antigas
 const FAT_LIMIT = 2 ** 32 - 1;
 const MAX_ANALYSIS = 20 * 60;
+/** Marca no título da cópia que o áudio foi convertido de mais de 24 bits. */
+const CONVERTED = ' [24bits]';
 
 const TYPES = { mp3: 1, m4a: 4, aac: 4, flac: 5, wav: 11, aif: 12, aiff: 12 };
 
@@ -27,7 +30,8 @@ export function compatibility({ ext, size }, meta) {
   if (!TYPES[ext]) return tr('skip.format', { format: ext.toUpperCase() });
   if (size > FAT_LIMIT) return tr('skip.size');
   if (meta.sampleRate > 96000) return tr('skip.rate', { n: meta.sampleRate / 1000 });
-  if (meta.bits > 24) return tr('skip.bits', { bits: meta.bits });
+  // Só o WAV tem conversor; o plano confere se o cabeçalho é um que ele entende.
+  if (meta.bits > 24 && ext !== 'wav') return tr('skip.bits', { bits: meta.bits });
   return ext === 'flac' || /alac/i.test(meta.codec) || meta.sampleRate > 48000 ? 'new' : 'ok';
 }
 
@@ -157,6 +161,29 @@ async function copyBlocks(from, to, onBlock) {
   }
 }
 
+/** Grava uma cópia em 24 bits, ao lado e trocando no fim, como `copyAudio`. Devolve o tamanho gravado. */
+async function convertAudio(from, info, to, onBlock) {
+  await fs.mkdir(path.dirname(to), { recursive: true });
+  const tmp = `${to}.kura-tmp`;
+  try {
+    await convertTo24(from, info, tmp, onBlock);
+    const fh = await fs.open(tmp, 'r+');
+    let size;
+    try {
+      await fh.sync();
+      size = (await fh.stat()).size;
+    } finally {
+      await fh.close();
+    }
+    if (size !== convertedSize(info)) throw new UserError(tr('error.incompleteCopy'));
+    await fs.rename(tmp, to);
+    return size;
+  } catch (err) {
+    await fs.rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
+}
+
 async function copyAudio(from, to, ext, onBlock) {
   await fs.mkdir(path.dirname(to), { recursive: true });
   const tmp = `${to}.kura-tmp`;
@@ -273,20 +300,23 @@ export class UsbExport {
     const accepted = [];
     for (const t of tracks) {
       const meta = await this.metaOf(t).catch(() => null);
-      const state = meta ? compatibility(t, meta) : tr('skip.unreadable');
+      let state = meta ? compatibility(t, meta) : tr('skip.unreadable');
+      // Mais de 24 bits: converte na cópia, se for um WAV que o conversor entende.
+      const convert = (state === 'ok' || state === 'new') && meta.bits > 24 ? await inspectWav(this.library.abs(t.path)).catch(() => null) : null;
+      if (meta?.bits > 24 && !convert && (state === 'ok' || state === 'new')) state = tr('skip.bits', { bits: meta.bits });
       if (state !== 'ok' && state !== 'new') {
         skipped.push({ file: t.file, reason: state });
         continue;
       }
       if (state === 'new') recent.push(t.file);
-      accepted.push({ t, meta });
+      accepted.push({ t, meta, convert });
     }
 
     // Quem já está no pendrive mantém o caminho; assim as cues gravadas no CDJ continuam valendo.
     const taken = new Set(Object.keys(this.old.files).map((p) => p.toLowerCase()));
     const work = [];
     let bytes = 0;
-    for (const { t, meta } of accepted) {
+    for (const { t, meta, convert } of accepted) {
       let device = bySource.get(t.path) ?? moved.get(stamp(t));
       moved.delete(stamp(t));
       if (!device) {
@@ -303,9 +333,16 @@ export class UsbExport {
         continue;
       }
       const onDrive = old && !old.pending && await fs.stat(this.#abs(device)).then((s) => s.size, () => -1);
-      const copy = !(onDrive === t.size && old.size === t.size && old.mtime === t.mtime);
+      // Convertida: o arquivo no pendrive tem outro tamanho (`out`), então é ele que se compara.
+      const copy = !(onDrive === (old?.converted ? old.out : t.size) && old.size === t.size && old.mtime === t.mtime && Boolean(old.converted) === Boolean(convert));
       const lead = await leadTime(this.library.abs(t.path), t.ext);
-      const item = { t, meta, device, copy, entry: { ...(copy ? { anlz: old?.anlz } : old), source: t.path, size: t.size, mtime: t.mtime, lead } };
+      const entry = { ...(copy ? { anlz: old?.anlz } : old), source: t.path, size: t.size, mtime: t.mtime, lead };
+      if (convert) Object.assign(entry, { converted: true, out: copy ? convertedSize(convert) : old.out });
+      else if (copy) {
+        delete entry.converted;
+        delete entry.out;
+      }
+      const item = { t, meta, device, copy, convert, entry };
       this.items.set(t.id, item);
       const analyzable = meta.duration > 0 && meta.duration <= MAX_ANALYSIS;
       const grid = analyzable && !this.library.view(t).analyzed;
@@ -320,7 +357,8 @@ export class UsbExport {
     const needed = bytes + work.length * 400 * 1024;
     const free = await this.free();
     this.pruneFirst = needed > free;
-    return { total: this.items.size, selected: this.picked, bytes, work, skipped, recent, removed: this.removed.length, fits: needed <= free + freed };
+    const converted = [...this.items.values()].filter((i) => i.convert && i.copy).length;
+    return { total: this.items.size, selected: this.picked, converted, bytes, work, skipped, recent, removed: this.removed.length, fits: needed <= free + freed };
   }
 
   #manifest(files) {
@@ -343,11 +381,13 @@ export class UsbExport {
     // A música saiu da coleção enquanto as outras eram copiadas: segue sem ela.
     if (!await fs.access(this.library.abs(t.path)).then(() => true, () => false)) return false;
     if (item.copy) {
-      await copyAudio(this.library.abs(t.path), this.#abs(device), t.ext, (bytes) => {
+      const progress = (bytes) => {
         if (this.stopped) throw new UserError(tr('error.exportCancelled'));
         this.copied += bytes;
         this.onProgress(this.copied);
-      });
+      };
+      if (item.convert) entry.out = await convertAudio(this.library.abs(t.path), item.convert, this.#abs(device), progress);
+      else await copyAudio(this.library.abs(t.path), this.#abs(device), t.ext, progress);
       await this.#artwork(t, entry);
     }
     if (waves) {
@@ -438,7 +478,7 @@ export class UsbExport {
     const albumArtist = new Map();
     const sorted = items
       .map(({ t, meta, device, entry }) => ({ t, meta, device, entry, view: this.library.view(t) }))
-      .map((i) => ({ ...i, title: i.view.customTitle || i.meta.title || i.t.file.slice(0, -(i.t.ext.length + 1)) }))
+      .map((i) => ({ ...i, title: (i.view.customTitle || i.meta.title || i.t.file.slice(0, -(i.t.ext.length + 1))).slice(0, 250 - CONVERTED.length) + (i.entry.converted ? CONVERTED : '') }))
       .sort((a, b) => a.title.localeCompare(b.title, locale(), { numeric: true, sensitivity: 'base' }));
 
     const tracks = sorted.map(({ t, meta, device, entry, view, title }, i) => {
@@ -449,7 +489,7 @@ export class UsbExport {
         id: i + 1, path: device, title: title.slice(0, 250), artistId, albumId: albums.id(album),
         keyId: keys.id(view.key && this.keyName(view.key)), artworkId: entry.art ?? 0,
         bpm: view.bpm, rating: view.energy, comment: view.tags.join(', ').slice(0, 250),
-        duration: meta.duration, size: t.size, sampleRate: meta.sampleRate || 44100, bits: meta.bits || 16,
+        duration: meta.duration, size: entry.converted ? entry.out : t.size, sampleRate: meta.sampleRate || 44100, bits: entry.converted ? 24 : meta.bits || 16,
         bitrate: Math.round((meta.bitrate || 0) / 1000), fileType: TYPES[t.ext],
         added: day(t.added), analyzed: today, analyzePath: entry.anlz ? `${entry.anlz}.DAT` : '',
       };

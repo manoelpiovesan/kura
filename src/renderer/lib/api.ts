@@ -34,7 +34,7 @@ export type Drive = { root: string; name: string; type: string; readable: boolea
 export type DriveTrack = { id: number | null; folder: string; file: string; size: number }
 export type Plan = {
   /** Músicas no pendrive depois da exportação; `selected`: as das pastas marcadas. */
-  total: number; selected: number; bytes: number; removed: number; fits: boolean
+  total: number; selected: number; /** Que serão convertidas para 24 bits na cópia. */ converted: number; bytes: number; removed: number; fits: boolean
   /** Músicas a copiar ou a analisar de novo. */
   work: { id: number; lead: number; grid: boolean; waves: boolean }[]
   /** Formatos que nenhum CDJ toca, e os que só tocam nos modelos recentes. */

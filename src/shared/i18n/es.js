@@ -231,6 +231,7 @@ export default {
   'export.nothingToCopy': 'nada que copiar',
   'export.undoRemove': 'Deshacer: mantener {name} en la memoria',
   'export.keeping': '{n} que ya están en la memoria siguen ahí',
+  'export.converting': { one: '{n} canción de más de 24 bits se convertirá a 24 bits en la copia (aparece con [24bits] en el título).', other: '{n} canciones de más de 24 bits se convertirán a 24 bits en la copia (aparecen con [24bits] en el título).' },
   'export.leaving': 'Sale de la memoria',
   'export.removeFolder': 'Quitar {name} de la memoria',
   'export.removeAll': 'Se quitará todo lo que Kura grabó en esta memoria. Tu música en el equipo no cambia.',
